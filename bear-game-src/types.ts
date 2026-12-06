@@ -53,6 +53,7 @@ export interface Player extends Entity {
 
 export interface Bear extends Entity {
   type: 'BEAR';
+  respawnTurnsLeft?: number;
 }
 
 export interface VisualEffect {
@@ -76,8 +77,8 @@ export interface GameState {
   loot: LootDrop[];
   brokenBridges: HexCoordinate[]; // Track destroyed bridges
   currentPlayerIndex: number; // -1 or > players.length could denote Bear turn
-  turnPhase: 'ROLL' | 'MOVE' | 'ACTION' | 'BEAR_TURN';
-  diceValue: number;
+  turnPhase: 'DRAW' | 'ORCHARD_CHOICE' | 'MOVE' | 'ACTION' | 'BEAR_TURN';
+  moveSteps: number;
   gameLog: string[];
   winner: Player | null;
   turnCount: number;

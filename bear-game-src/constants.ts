@@ -9,10 +9,10 @@ const setTerrain = (q: number, r: number, type: TerrainType) => {
   MAP_DATA.set(coordToString({ q, r }), type);
 };
 
-// 1. Generate Base Grass/Plains
-for (let q = -5; q <= 5; q++) {
-  for (let r = -5; r <= 5; r++) {
-    if (Math.abs(q + r) <= 6) { 
+// 1. Generate Base Grass/Plains (Expanded Floating Island)
+for (let q = -6; q <= 6; q++) {
+  for (let r = -6; r <= 6; r++) {
+    if (Math.abs(q + r) <= 7) { 
       // Default to Grass
       let terrain = TerrainType.GRASS;
       
@@ -26,18 +26,19 @@ for (let q = -5; q <= 5; q++) {
   }
 }
 
-// 2. The River (Winding on the LEFT side)
+// 2. The River (Winding from top edge to bottom edge, completely dividing left & right banks)
 const riverCoords = [
-  {q: -1, r: -4}, {q: -2, r: -3}, 
+  {q: -1, r: -6}, {q: -1, r: -5}, {q: -1, r: -4}, {q: -2, r: -3}, 
   {q: -2, r: -2}, {q: -2, r: -1}, // Upper section
   {q: -2, r: 0}, {q: -2, r: 1},   // Middle section beside tower
-  {q: -1, r: 2}, {q: -1, r: 3}, {q: -1, r: 4} // Lower section
+  {q: -2, r: 2}, {q: -2, r: 3},   // Right of Skull Mountain (-3, 3)
+  {q: -2, r: 4}, {q: -2, r: 5}, {q: -2, r: 6} // Lower section to bottom edge
 ];
 riverCoords.forEach(c => setTerrain(c.q, c.r, TerrainType.RIVER));
 
-// 3. Bridges (Crossing points on the river)
+// 3. Bridges (Only crossing points connecting left and right banks)
 setTerrain(-2, -2, TerrainType.BRIDGE); // Upper Bridge
-setTerrain(-1, 2, TerrainType.BRIDGE);   // Lower Bridge
+setTerrain(-2, 4, TerrainType.BRIDGE);  // Lower Bridge (south of Skull Mountain)
 
 // 4. The Tower / Shelter (Center)
 setTerrain(0, 0, TerrainType.SHELTER);
@@ -65,17 +66,18 @@ setTerrain(2, 2, TerrainType.START);
 // 8. The Orchards (Scattered in Forests)
 const orchardCoords = [
   // Top Right Grove
-  {q: 2, r: -3}, {q: 3, r: -4}, {q: 1, r: -3},
+  {q: 2, r: -3}, {q: 3, r: -4}, {q: 1, r: -3}, {q: 3, r: -5},
   // Top Left Grove (above river)
-  {q: -1, r: -3}, {q: 0, r: -4},
+  {q: -1, r: -3}, {q: 0, r: -4}, {q: -2, r: -4},
   // Far Right Path
-  {q: 4, r: -2}, {q: 4, r: -3}
+  {q: 4, r: -2}, {q: 4, r: -3}, {q: 5, r: -4}
 ];
 orchardCoords.forEach(c => setTerrain(c.q, c.r, TerrainType.ORCHARD));
 
 // 9. Extra Forests (Density)
 const forestCoords = [
-    {q: -3, r: -2}, {q: 5, r: -3}, {q: 1, r: 3}, {q: 4, r: 0}
+    {q: -3, r: -2}, {q: 5, r: -3}, {q: 1, r: 3}, {q: 4, r: 0},
+    {q: 5, r: -1}, {q: 2, r: 4}, {q: -5, r: 2}, {q: -4, r: -2}
 ];
 forestCoords.forEach(c => setTerrain(c.q, c.r, TerrainType.FOREST));
 
@@ -83,10 +85,12 @@ forestCoords.forEach(c => setTerrain(c.q, c.r, TerrainType.FOREST));
 // Behind Treasure (Cliff)
 setTerrain(-5, 0, TerrainType.MOUNTAIN);
 setTerrain(-5, -1, TerrainType.MOUNTAIN);
+setTerrain(-6, 0, TerrainType.MOUNTAIN);
 // Near River Top
 setTerrain(-3, -3, TerrainType.MOUNTAIN);
 // Edge of Bear Cave
 setTerrain(-5, 3, TerrainType.MOUNTAIN);
+setTerrain(-6, 4, TerrainType.MOUNTAIN);
 
 
 export const SPAWN_POINT: HexCoordinate = { q: 3, r: 1 }; // Camp (Bottom Right)

@@ -1,0 +1,2518 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>月輪的哀歌：歸途無處 ｜ 日本黑熊 3D 沉浸式 Scrollytelling 互動時間軸</title>
+  <meta name="description" content="日本黑熊（月輪熊）第一人稱視角 3D 沉浸式 Scrollytelling。完整廣角山林都市雙場景、立體白月胸痕、黑熊低吼與獵槍爆鳴音效、居民驚恐與獵人射殺開槍動效。">
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            earth: {
+              950: '#070b09',
+              900: '#0d1310',
+              850: '#121a16',
+              800: '#19241f',
+              700: '#26372f',
+              600: '#394f44',
+            },
+            bark: {
+              900: '#16120e',
+              800: '#231d17',
+              700: '#382f25',
+            },
+            amberGlow: '#f59e0b',
+            crimsonGlow: '#ef4444',
+            emeraldGlow: '#10b981',
+            moonlight: '#fef08a'
+          },
+          fontFamily: {
+            serif: ['"Zen Antique Soft"', '"Noto Serif TC"', 'serif'],
+            sans: ['"Plus Jakarta Sans"', '"Noto Sans TC"', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;900&family=Plus+Jakarta+Sans:wght@300;400;600;800&family=Zen+Antique+Soft&display=swap" rel="stylesheet">
+
+  <!-- Three.js (r128) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <!-- GSAP 3 + ScrollTrigger + ScrollToPlugin -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollToPlugin.min.js"></script>
+
+  <style>
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #070b09;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #26372f;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #394f44;
+    }
+
+    /* Film Grain Noise Overlay */
+    .bg-noise {
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.035'/%3E%3C/svg%3E");
+    }
+
+    /* Radial Spotlight Glow */
+    .spotlight-forest {
+      background: radial-gradient(circle at 50% 35%, rgba(16, 185, 129, 0.08) 0%, rgba(7, 11, 9, 0) 70%);
+    }
+    .spotlight-blood {
+      background: radial-gradient(circle at 50% 50%, rgba(239, 68, 68, 0.12) 0%, rgba(7, 11, 9, 0) 75%);
+    }
+
+    /* Glowing Filter Effects */
+    .glow-emerald {
+      filter: drop-shadow(0 0 10px rgba(16, 185, 129, 0.7)) drop-shadow(0 0 25px rgba(16, 185, 129, 0.3));
+    }
+    .glow-crimson {
+      filter: drop-shadow(0 0 14px rgba(239, 68, 68, 0.9)) drop-shadow(0 0 35px rgba(239, 68, 68, 0.5));
+    }
+    .glow-amber {
+      filter: drop-shadow(0 0 10px rgba(245, 158, 11, 0.7)) drop-shadow(0 0 25px rgba(245, 158, 11, 0.35));
+    }
+
+    /* Breathing Moon Animation */
+    @keyframes crescentBreathe {
+      0%, 100% {
+        opacity: 0.8;
+        transform: scale(1);
+        filter: drop-shadow(0 0 8px rgba(254, 240, 138, 0.5));
+      }
+      50% {
+        opacity: 1;
+        transform: scale(1.06);
+        filter: drop-shadow(0 0 22px rgba(254, 240, 138, 0.9));
+      }
+    }
+    .animate-crescent {
+      animation: crescentBreathe 4s ease-in-out infinite;
+      transform-origin: center;
+    }
+
+    /* SVG Node Ping Animation */
+    @keyframes nodePing {
+      0% { r: 10; opacity: 0.9; }
+      100% { r: 28; opacity: 0; }
+    }
+    .node-ping {
+      animation: nodePing 2.4s cubic-bezier(0, 0.2, 0.8, 1) infinite;
+      transform-origin: center;
+    }
+
+    /* Glassmorphism Panel */
+    .glass-card {
+      background: rgba(14, 20, 17, 0.84);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.85);
+    }
+
+    /* Heartbeat animation for 3D HUD */
+    @keyframes heartbeat {
+      0%, 100% { transform: scale(1); }
+      15% { transform: scale(1.28); }
+      30% { transform: scale(1); }
+      45% { transform: scale(1.18); }
+      60% { transform: scale(1); }
+    }
+    .animate-heartbeat {
+      animation: heartbeat 1.2s infinite ease-in-out;
+    }
+
+    /* Camera Viewfinder Corners */
+    .viewfinder-corner {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border-color: rgba(255, 255, 255, 0.25);
+      pointer-events: none;
+    }
+
+    /* Gunshot Screen Flash Animation */
+    @keyframes flashBang {
+      0% { opacity: 0.95; }
+      100% { opacity: 0; }
+    }
+    .screen-flash {
+      animation: flashBang 0.65s cubic-bezier(0.1, 0.9, 0.2, 1) forwards;
+    }
+  </style>
+</head>
+
+<body class="bg-earth-950 text-stone-200 font-sans selection:bg-rose-900 selection:text-white relative bg-noise overflow-x-hidden min-h-screen">
+
+  <!-- Muzzle Flash Fullscreen Overlay -->
+  <div id="flash-overlay" class="fixed inset-0 bg-white pointer-events-none z-[100] opacity-0 transition-opacity"></div>
+
+  <!-- ========================================================
+       TOP PROGRESS BAR & GLOBAL NAVIGATION
+       ======================================================== -->
+  <header class="fixed top-0 left-0 w-full z-50 pointer-events-none transition-all duration-300" id="site-header">
+    <div class="w-full h-[3px] bg-earth-900/60 backdrop-blur-sm relative">
+      <div id="scroll-progress-bar" class="h-full w-0 bg-gradient-to-r from-emerald-500 via-amber-400 to-rose-600 transition-all duration-75 shadow-[0_0_12px_rgba(239,68,68,0.6)]"></div>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between pointer-events-auto">
+      <a href="#hero" class="group flex items-center gap-3 text-stone-100 no-underline">
+        <div class="relative w-8 h-8 rounded-full bg-earth-850 border border-emerald-500/30 flex items-center justify-center overflow-hidden group-hover:border-emerald-400 transition-colors">
+          <svg class="w-5 h-5 text-moonlight" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <path d="M12 4a8 8 0 0 0-8 8c0 3.5 2.2 6.5 5.5 7.6 1.8.6 3.2.4 4.5-.4 1.8-1.2 2-3.2 2-3.2s-.5.2-1.5.2c-2.8 0-5-2.2-5-5 0-2.4 1.7-4.4 4-4.9.9-.2 1.5-.1 1.5-.1S13.5 5 12 4z" fill="currentColor"/>
+          </svg>
+        </div>
+        <div>
+          <span class="block text-xs uppercase tracking-widest text-emerald-400 font-semibold">動物視角 ｜ 生命哀歌</span>
+          <span class="font-serif text-sm tracking-wider text-stone-100 group-hover:text-emerald-300 transition-colors">月輪の哭泣 ｜ 日本黑熊</span>
+        </div>
+      </a>
+
+      <!-- Quick Audio Controls & Direct Sound Effect Triggers -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Master Audio & Melancholy BGM Toggle -->
+        <button id="audio-toggle-btn" class="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-earth-850/90 hover:bg-earth-800 border border-stone-700 hover:border-emerald-500/50 text-xs text-stone-200 transition-all shadow-md group cursor-pointer" title="點擊切換哀愁背景配樂與環境音效">
+          <span class="relative flex h-2.5 w-2.5">
+            <span id="audio-pulse" class="hidden absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping"></span>
+            <span id="audio-dot" class="relative inline-flex rounded-full h-2.5 w-2.5 bg-stone-500 group-hover:bg-emerald-400 transition-colors"></span>
+          </span>
+          <span id="audio-text" class="tracking-wide">🎵 哀愁配樂 (點擊啟動)</span>
+          <svg class="w-3.5 h-3.5 text-stone-400 group-hover:text-stone-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072M18.364 5.636a9 9 0 010 12.728M12 6l-4 4H4v4h4l4 4V6z" />
+          </svg>
+        </button>
+
+        <!-- Fast Sound Test Triggers -->
+        <button onclick="playBearGrowlSound('growl')" class="hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-950/60 hover:bg-emerald-900 border border-emerald-500/30 text-[11px] text-emerald-300 transition-all" title="播放黑熊低吼聲">
+          <span>🐻 試聽熊吼</span>
+        </button>
+        <button onclick="triggerGunshotSequence()" class="hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-950/60 hover:bg-rose-900 border border-rose-500/30 text-[11px] text-rose-300 transition-all" title="播放獵槍開火與閃光">
+          <span>💥 試聽槍聲</span>
+        </button>
+
+        <a href="#conclusion" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-950/40 hover:bg-rose-900/50 border border-rose-900/50 text-xs text-rose-300 transition-all">
+          <span>生態審判數據</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================
+       HERO SECTION: THE CALL OF THE FOREST
+       ======================================================== -->
+  <section id="hero" class="relative min-h-screen flex items-center justify-center pt-20 pb-16 px-4 overflow-hidden">
+    <div class="absolute inset-0 pointer-events-none spotlight-forest"></div>
+    <div class="absolute top-1/4 -left-32 w-96 h-96 bg-emerald-950/30 rounded-full blur-[120px] pointer-events-none"></div>
+    <div class="absolute bottom-1/4 -right-32 w-96 h-96 bg-rose-950/20 rounded-full blur-[140px] pointer-events-none"></div>
+
+    <canvas id="spore-canvas" class="absolute inset-0 pointer-events-none opacity-40"></canvas>
+
+    <div class="relative z-10 max-w-4xl mx-auto text-center flex flex-col items-center">
+      <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-earth-900/80 border border-emerald-500/20 text-xs text-emerald-400/90 mb-8 tracking-widest uppercase">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+        日本月輪熊 ｜ 3D 廣角生境劇院
+      </div>
+
+      <h1 class="font-serif text-4xl sm:text-6xl md:text-7xl font-bold tracking-tight text-stone-100 leading-[1.15] mb-6">
+        胸前的白月<br>
+        <span class="bg-gradient-to-r from-stone-200 via-amber-200/80 to-rose-400 bg-clip-text text-transparent">
+          染上了人類的鉛與火
+        </span>
+      </h1>
+
+      <p class="max-w-2xl text-stone-300/80 text-base sm:text-lg leading-relaxed font-light mb-8 px-4">
+        「山毛櫸連年歉收，我們跨越深山來到燈火通明的城鎮。<br class="hidden sm:inline">
+        我們只是為了活下去尋求柿子，但迎接我們的卻是人類的尖叫、警笛與獵槍的致命火光……」
+      </p>
+
+      <!-- Central Bear Crest & Crescent Animation -->
+      <div class="relative w-44 h-44 mb-12 flex items-center justify-center">
+        <div class="absolute inset-0 rounded-full border border-stone-800/80 border-dashed animate-[spin_40s_linear_infinite]"></div>
+        <div class="absolute inset-3 rounded-full border border-emerald-500/20"></div>
+
+        <svg class="w-28 h-28 text-stone-300 drop-shadow-[0_10px_20px_rgba(0,0,0,0.8)]" viewBox="0 0 100 100" fill="none">
+          <path d="M50 15 C30 15 20 28 20 48 C20 68 32 82 50 82 C68 82 80 68 80 48 C80 28 70 15 50 15 Z" fill="#121815" stroke="#2a3831" stroke-width="1.5"/>
+          <circle cx="22" cy="24" r="10" fill="#121815" stroke="#2a3831" stroke-width="1.5"/>
+          <circle cx="22" cy="24" r="5" fill="#1d2621"/>
+          <circle cx="78" cy="24" r="10" fill="#121815" stroke="#2a3831" stroke-width="1.5"/>
+          <circle cx="78" cy="24" r="5" fill="#1d2621"/>
+          <ellipse cx="50" cy="54" rx="14" ry="10" fill="#1f2823"/>
+          <path d="M46 50 C48 48 52 48 54 50 L50 54 Z" fill="#0b0e0c"/>
+          <circle cx="38" cy="42" r="2.5" fill="#fef08a" class="animate-pulse"/>
+          <circle cx="62" cy="42" r="2.5" fill="#fef08a" class="animate-pulse"/>
+          <path class="animate-crescent" d="M35 70 Q50 80 65 70 Q50 75 35 70 Z" fill="#fef9c3"/>
+        </svg>
+
+        <div class="absolute -bottom-4 w-28 h-6 bg-emerald-500/10 rounded-full blur-md"></div>
+      </div>
+
+      <a href="#pinned-timeline" class="group flex flex-col items-center gap-3 text-stone-400 hover:text-emerald-300 transition-colors cursor-pointer">
+        <span class="text-xs uppercase tracking-widest text-stone-500 group-hover:text-emerald-400 transition-colors">順著導軌滾動，展開 3D 廣角場景推移</span>
+        <div class="w-6 h-10 rounded-full border border-stone-700 group-hover:border-emerald-500/50 flex items-start justify-center p-1.5 transition-colors">
+          <div class="w-1.5 h-2.5 rounded-full bg-emerald-400 animate-bounce"></div>
+        </div>
+      </a>
+    </div>
+  </section>
+
+  <!-- ========================================================
+       CORE SCROLLYTELLING PINNED SECTION
+       ======================================================== -->
+  <section id="pinned-timeline" class="relative w-full bg-earth-950 overflow-hidden">
+    <div id="scrolly-container" class="relative w-full h-screen flex flex-col justify-between overflow-hidden">
+      
+      <!-- Crossfading Atmosphere Backgrounds -->
+      <div id="bg-phase-1" class="absolute inset-0 bg-gradient-to-b from-earth-950 via-earth-900 to-earth-950 opacity-100 transition-opacity duration-1000"></div>
+      <div id="bg-phase-2" class="absolute inset-0 bg-gradient-to-b from-[#0f1418] via-[#161c22] to-earth-950 opacity-0 transition-opacity duration-1000"></div>
+      <div id="bg-phase-3" class="absolute inset-0 bg-gradient-to-b from-[#1c1014] via-[#281119] to-earth-950 opacity-0 transition-opacity duration-1000"></div>
+      <div id="bg-phase-4" class="absolute inset-0 bg-gradient-to-b from-[#1c080b] via-[#130708] to-earth-950 opacity-0 transition-opacity duration-1000"></div>
+
+      <!-- Top Pinned HUD Tracker -->
+      <div class="relative z-20 w-full pt-20 px-6 sm:px-12 flex items-center justify-between pointer-events-none">
+        <div class="flex items-center gap-3">
+          <div class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></div>
+          <span class="text-xs tracking-wider uppercase text-stone-400 font-mono">滾動敘事 // <span id="current-phase-display" class="text-stone-200 font-bold">第一階段：飢腹寒林</span></span>
+        </div>
+        <div class="text-right">
+          <span class="text-xs font-mono text-stone-500">歷程進度</span>
+          <div class="text-sm font-mono font-bold text-stone-300" id="progress-percent">0%</div>
+        </div>
+      </div>
+
+      <!-- Main Showcase Grid (Left: 3D Cinematic Wide-Angle Stage | Center: SVG Track | Right: Narrative Card) -->
+      <div class="relative z-10 flex-1 max-w-7xl w-full mx-auto px-4 sm:px-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+        
+        <!-- LEFT COLUMN: 3D CINEMATIC WIDE-ANGLE SCENE WITH DIORAMA & FULL HUMAN/BEAR DRAMA (6 cols) -->
+        <div class="col-span-1 lg:col-span-6 flex flex-col items-center justify-center">
+          <div id="three-stage" class="glass-card relative w-full h-[400px] sm:h-[470px] lg:h-[490px] rounded-3xl p-4 flex flex-col justify-between overflow-hidden border border-stone-700/80 shadow-2xl group">
+            
+            <!-- Viewfinder Corners -->
+            <div class="viewfinder-corner top-3 left-3 border-t border-l"></div>
+            <div class="viewfinder-corner top-3 right-3 border-t border-r"></div>
+            <div class="viewfinder-corner bottom-3 left-3 border-b border-l"></div>
+            <div class="viewfinder-corner bottom-3 right-3 border-b border-r"></div>
+
+            <!-- Top HUD Bar: Scene Environment, Camera Perspective & Sound Indicator -->
+            <div class="relative z-20 flex items-center justify-between pointer-events-none">
+              <div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/65 border border-emerald-500/30 backdrop-blur-md">
+                <span id="bear-status-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span id="bear-scene-title" class="text-xs font-serif font-semibold text-emerald-300">廣角場景一：東北高山深谷・雪前古林</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <div class="px-2.5 py-1 rounded-full bg-black/50 border border-white/10 text-[11px] text-stone-300 font-mono backdrop-blur-md hidden sm:flex items-center gap-1">
+                  <span class="text-stone-500">鏡頭：</span>
+                  <span id="camera-angle-text" class="text-emerald-400">大廣角俯瞰山脈</span>
+                </div>
+                <div class="px-2.5 py-1 rounded-full bg-black/50 border border-white/10 text-xs text-stone-300 font-mono flex items-center gap-1.5 backdrop-blur-md">
+                  <span class="text-rose-500 animate-heartbeat">♥</span>
+                  <span id="bear-heartrate" class="text-emerald-400 font-bold">42</span>
+                  <span class="text-[10px] text-stone-500">BPM</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- THREE.JS 3D CANVAS WRAPPER -->
+            <div id="bear-canvas-wrapper" class="absolute inset-0 w-full h-full cursor-grab active:cursor-grabbing"></div>
+
+            <!-- Interactive Gun Sight Crosshair (Phase 3) -->
+            <div id="laser-crosshair" class="absolute inset-0 pointer-events-none opacity-0 transition-opacity duration-300 flex items-center justify-center z-10">
+              <div class="relative w-36 h-36 rounded-full border border-rose-500/70 animate-ping"></div>
+              <div class="absolute w-3.5 h-3.5 rounded-full bg-rose-500 shadow-[0_0_18px_#ff0033]"></div>
+              <div class="absolute w-52 h-[1px] bg-rose-500/70"></div>
+              <div class="absolute h-52 w-[1px] bg-rose-500/70"></div>
+              <span class="absolute -top-9 px-2.5 py-0.5 rounded bg-rose-950/90 border border-rose-500 text-[10px] font-mono text-rose-300 tracking-wider">
+                獵友會步槍準星 // 鎖定胸前月輪印記
+              </span>
+            </div>
+
+            <!-- Bottom HUD Bar: Action, Expression & Monologue -->
+            <div class="relative z-20 flex flex-col gap-1.5 pointer-events-none">
+              <div class="px-3.5 py-2 rounded-xl bg-black/85 border border-white/10 backdrop-blur-md flex items-center justify-between text-xs shadow-lg">
+                <span id="bear-emotion-text" class="text-stone-200 font-serif tracking-wide">
+                  「山巒間已無果實可覓……媽媽，今年我們真的熬不過寒冬了嗎？」
+                </span>
+                <span class="text-emerald-400 font-mono text-[10px] hidden md:inline">🔊 聲音已連動滾輪</span>
+              </div>
+              <div class="flex items-center justify-between text-[11px] text-stone-400 font-mono px-1">
+                <span id="bear-action-text" class="text-emerald-400/90">生境全景：古杉枯林・母熊於巨石旁飢寒刨掘</span>
+                <span id="bear-expression-text" class="text-stone-300">神態：悲戚低鳴・白月胸印微弱</span>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- CENTER COLUMN: THE MASTER SMOOTH SVG VECTOR CURVE (1 col) -->
+        <div class="col-span-1 lg:col-span-1 flex items-center justify-center relative h-[360px] sm:h-[460px] lg:h-[500px]">
+          
+          <svg id="timeline-svg" class="w-full h-full max-w-[120px] sm:max-w-[140px] overflow-visible" viewBox="0 0 160 600" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <filter id="svg-glow-emerald" x="-30%" y="-30%" width="160%" height="160%">
+                <feGaussianBlur stdDeviation="6" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+
+              <filter id="svg-glow-blood" x="-50%" y="-50%" width="200%" height="200%">
+                <feGaussianBlur stdDeviation="9" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+
+              <linearGradient id="curveGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#10b981" />
+                <stop offset="35%" stop-color="#f59e0b" />
+                <stop offset="70%" stop-color="#f43f5e" />
+                <stop offset="100%" stop-color="#ef4444" />
+              </linearGradient>
+
+              <radialGradient id="teardropGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#ff4d4d" stop-opacity="1"/>
+                <stop offset="60%" stop-color="#ef4444" stop-opacity="0.5"/>
+                <stop offset="100%" stop-color="#991b1b" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+
+            <!-- Static Base Guide Track -->
+            <path id="base-curve-path"
+                  d="M 50,60 C 50,160 110,140 110,210 C 110,290 50,310 50,380 C 50,460 110,440 85,530"
+                  stroke="#1c2721"
+                  stroke-width="4.5"
+                  stroke-linecap="round"
+                  stroke-dasharray="2 6"
+            />
+
+            <!-- Dynamic Progress Stroke -->
+            <path id="dynamic-curve-path"
+                  d="M 50,60 C 50,160 110,140 110,210 C 110,290 50,310 50,380 C 50,460 110,440 85,530"
+                  stroke="url(#curveGradient)"
+                  stroke-width="5.5"
+                  stroke-linecap="round"
+                  filter="url(#svg-glow-emerald)"
+            />
+
+            <!-- Trailing Glowing Teardrop -->
+            <circle id="moving-bead-glow" cx="50" cy="60" r="16" fill="url(#teardropGlow)" />
+            <circle id="moving-bead" cx="50" cy="60" r="5" fill="#fef08a" stroke="#ef4444" stroke-width="2" />
+
+            <!-- Interactive Checkpoints -->
+            <g id="node-0" class="cursor-pointer group" onclick="jumpToPhase(0)" transform="translate(50, 60)">
+              <circle class="node-ping" cx="0" cy="0" r="12" fill="#10b981" opacity="0.3"/>
+              <circle cx="0" cy="0" r="12" fill="#0d1411" stroke="#10b981" stroke-width="2.5" class="transition-transform group-hover:scale-125"/>
+              <circle cx="0" cy="0" r="4" fill="#10b981"/>
+            </g>
+
+            <g id="node-1" class="cursor-pointer group" onclick="jumpToPhase(1)" transform="translate(110, 210)">
+              <circle class="node-ping" cx="0" cy="0" r="12" fill="#f59e0b" opacity="0.2"/>
+              <circle cx="0" cy="0" r="12" fill="#18140e" stroke="#f59e0b" stroke-width="2.5" class="transition-transform group-hover:scale-125"/>
+              <circle cx="0" cy="0" r="4" fill="#f59e0b"/>
+            </g>
+
+            <g id="node-2" class="cursor-pointer group" onclick="jumpToPhase(2)" transform="translate(50, 380)">
+              <circle class="node-ping" cx="0" cy="0" r="12" fill="#f43f5e" opacity="0.2"/>
+              <circle cx="0" cy="0" r="12" fill="#1c0e12" stroke="#f43f5e" stroke-width="2.5" class="transition-transform group-hover:scale-125"/>
+              <circle cx="0" cy="0" r="4" fill="#f43f5e"/>
+            </g>
+
+            <g id="node-3" class="cursor-pointer group" onclick="jumpToPhase(3)" transform="translate(85, 530)">
+              <circle class="node-ping" cx="0" cy="0" r="14" fill="#ef4444" opacity="0.3"/>
+              <circle cx="0" cy="0" r="13" fill="#1f090b" stroke="#ef4444" stroke-width="3" class="transition-transform group-hover:scale-125"/>
+              <circle cx="0" cy="0" r="5" fill="#ef4444" filter="url(#svg-glow-blood)"/>
+            </g>
+          </svg>
+
+        </div>
+
+        <!-- RIGHT COLUMN: NARRATIVE STORY CARD CONTAINER (5 cols) -->
+        <div class="col-span-1 lg:col-span-5 flex flex-col justify-center">
+          
+          <div class="glass-card rounded-3xl p-6 sm:p-8 relative min-h-[400px] flex flex-col justify-between border border-stone-800 shadow-2xl">
+            
+            <div id="narrative-wrapper" class="relative">
+
+              <!-- CARD 01: FOREST HUNGER -->
+              <div id="card-0" class="space-y-4 transition-all duration-500 opacity-100 block">
+                <div class="flex items-center justify-between">
+                  <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-950/80 border border-emerald-500/30 text-emerald-400 font-serif text-xs font-semibold">
+                    第一階段 ｜ 幽閉山林
+                  </span>
+                  <span class="text-xs font-mono text-stone-500">秋之終焉 ｜ 堅果凶作</span>
+                </div>
+                
+                <h3 class="font-serif text-2xl sm:text-3xl font-bold text-stone-100 leading-snug">
+                  蒼茫古杉與山毛櫸的枯萎，<br>
+                  空腹中翻滾的寒風低鳴
+                </h3>
+
+                <p class="text-stone-300 text-sm sm:text-base leading-relaxed font-light">
+                  「這已經是第幾個沒有橡實的秋天了？巨岩與樹冠只剩下乾癟的枯枝。媽媽帶著我在古林凍土刨掘樹根與乾草，肚子咕嚕作響。冬眠的暴風雪就要來了，若沒有脂肪禦寒，我們母子都熬不過這個冬天……」
+                </p>
+
+                <div class="pt-3 border-t border-stone-800/80 flex items-center justify-between text-xs text-stone-400 font-mono">
+                  <span class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    生態指標：東北山毛櫸結實量 0.02（極凶作）
+                  </span>
+                </div>
+              </div>
+
+              <!-- CARD 02: CROSSING THE FRONTIER -->
+              <div id="card-1" class="space-y-4 transition-all duration-500 opacity-0 hidden">
+                <div class="flex items-center justify-between">
+                  <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-950/80 border border-amber-500/30 text-amber-400 font-serif text-xs font-semibold">
+                    第二階段 ｜ 越境覓食
+                  </span>
+                  <span class="text-xs font-mono text-stone-500">里山瓦解 ｜ 住民驚駭</span>
+                </div>
+                
+                <h3 class="font-serif text-2xl sm:text-3xl font-bold text-stone-100 leading-snug">
+                  自販機冷光下的日本城鎮，<br>
+                  倒垃圾居民的驚恐尖叫
+                </h3>
+
+                <p class="text-stone-300 text-sm sm:text-base leading-relaxed font-light">
+                  「里山緩衝林全荒廢了。走下柏油馬路，兩旁是自販機與便利商店的刺眼冷光。我站在柿子樹下覓食，一位提著菜籃倒垃圾的長者看見了我，扔掉籃子爆發出撕心裂肺的驚恐慘叫，整座街區瞬間陷入騷動。」
+                </p>
+
+                <div class="pt-3 border-t border-stone-800/80 flex items-center justify-between text-xs text-stone-400 font-mono">
+                  <span class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                    生境警示：里山緩衝林衰退率達 68%
+                  </span>
+                </div>
+              </div>
+
+              <!-- CARD 03: THE HORROR OF ENCOUNTER -->
+              <div id="card-2" class="space-y-4 transition-all duration-500 opacity-0 hidden">
+                <div class="flex items-center justify-between">
+                  <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-950/80 border border-rose-500/30 text-rose-400 font-serif text-xs font-semibold">
+                    第三階段 ｜ 獵人射殺
+                  </span>
+                  <span class="text-xs font-mono text-stone-500">警笛合圍 ｜ 槍響火舌</span>
+                </div>
+                
+                <h3 class="font-serif text-2xl sm:text-3xl font-bold text-stone-100 leading-snug">
+                  獵友會與警網合圍，<br>
+                  槍口爆出橘紅火舌與巨響！
+                </h3>
+
+                <p class="text-stone-300 text-sm sm:text-base leading-relaxed font-light">
+                  「刺眼的警車閃爍燈與探照燈將我釘在死角。獵友會的槍管齊刷刷舉起，一道鮮紅的雷射準星直直烙印在我胸口的白月上。我張嘴發出無助悲吼——『砰！』槍火炸裂，硝煙吞噬了整個夜空……」
+                </p>
+
+                <div class="pt-3 border-t border-stone-800/80 flex items-center justify-between text-xs text-stone-400 font-mono">
+                  <span class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                    出動規模：秋田與岩手出動有害鳥獸射殺小組
+                  </span>
+                </div>
+              </div>
+
+              <!-- CARD 04: THE FINAL CRACK & BLOOD -->
+              <div id="card-3" class="space-y-4 transition-all duration-500 opacity-0 hidden">
+                <div class="flex items-center justify-between">
+                  <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-950/90 border border-red-500/40 text-red-400 font-serif text-xs font-semibold">
+                    第四階段 ｜ 終焉哀鳴
+                  </span>
+                  <span class="text-xs font-mono text-stone-500">倒地伏臥 ｜ 染血月痕</span>
+                </div>
+                
+                <h3 class="font-serif text-2xl sm:text-3xl font-bold text-stone-100 leading-snug">
+                  倒臥在冰冷雪原，<br>
+                  胸前白月化作血泊與昇華之光
+                </h3>
+
+                <p class="text-stone-300 text-sm sm:text-base leading-relaxed font-light">
+                  「撕裂胸膛的灼熱劇痛在全身蔓延。我重重倒在雪地上，看見胸前那輪純白的月牙被自己的鮮血徹底染紅。獵人緩緩放下了槍，天頂的光芒灑下……媽媽，深山是我們的故鄉，可為什麼沒有我們的容身之處？」
+                </p>
+
+                <div class="pt-3 border-t border-stone-800/80 flex items-center justify-between text-xs text-stone-400 font-mono">
+                  <span class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-red-600 animate-pulse"></span>
+                    撲殺定局：現場執行「有害鳥獸殺處分」
+                  </span>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- Card Bottom Navigation Assistance -->
+            <div class="mt-6 flex items-center justify-between pt-4 border-t border-stone-800">
+              <span class="text-xs text-stone-500">滾動滾輪或點擊節點跳轉</span>
+              <div class="flex items-center gap-2">
+                <button onclick="stepPhase(-1)" class="w-8 h-8 rounded-full bg-stone-900 border border-stone-700 hover:border-emerald-500 flex items-center justify-center text-stone-300 hover:text-white transition-colors" title="上一階段">
+                  <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+                  </svg>
+                </button>
+                <button onclick="stepPhase(1)" class="w-8 h-8 rounded-full bg-stone-900 border border-stone-700 hover:border-emerald-500 flex items-center justify-center text-stone-300 hover:text-white transition-colors" title="下一階段">
+                  <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+      </div>
+
+      <!-- BOTTOM INTERACTIVE HUD DOCK -->
+      <div class="relative z-20 pb-6 px-4 flex justify-center">
+        <div class="glass-card px-3 py-2 rounded-full flex items-center gap-2 border border-white/10 shadow-2xl">
+          <button onclick="jumpToPhase(0)" id="hud-btn-0" class="hud-btn px-3 sm:px-4 py-1.5 rounded-full text-xs font-serif font-medium transition-all text-emerald-400 bg-emerald-950/70 border border-emerald-500/30">
+            一・深谷古林
+          </button>
+          <button onclick="jumpToPhase(1)" id="hud-btn-1" class="hud-btn px-3 sm:px-4 py-1.5 rounded-full text-xs font-serif font-medium transition-all text-stone-400 hover:text-stone-200">
+            二・街巷驚恐
+          </button>
+          <button onclick="jumpToPhase(2)" id="hud-btn-2" class="hud-btn px-3 sm:px-4 py-1.5 rounded-full text-xs font-serif font-medium transition-all text-stone-400 hover:text-stone-200">
+            三・開槍射殺
+          </button>
+          <button onclick="jumpToPhase(3)" id="hud-btn-3" class="hud-btn px-3 sm:px-4 py-1.5 rounded-full text-xs font-serif font-medium transition-all text-stone-400 hover:text-stone-200">
+            四・血泊昇華
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ========================================================
+       CONCLUSION & SATOYAMA DATA SECTION
+       ======================================================== -->
+  <section id="conclusion" class="relative py-28 px-4 sm:px-8 bg-gradient-to-b from-earth-950 via-earth-900 to-earth-950 border-t border-stone-800">
+    <div class="absolute inset-0 pointer-events-none spotlight-blood"></div>
+
+    <div class="max-w-6xl mx-auto relative z-10">
+      
+      <div class="text-center max-w-3xl mx-auto mb-20">
+        <div class="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-rose-950/60 border border-rose-500/30 text-rose-400 text-xs font-serif tracking-widest mb-4">
+          生態調查與社會反思
+        </div>
+        <h2 class="font-serif text-3xl sm:text-5xl font-bold text-stone-100 tracking-tight leading-tight mb-6">
+          這不是害獸的侵略，<br>
+          而是日本里山生境的無聲哀鳴
+        </h2>
+        <p class="text-stone-400 text-base sm:text-lg leading-relaxed font-light">
+          日本環境省最新統計顯示，近年黑熊出沒與遭撲殺數量屢創歷史新高。這場慘劇並非源於動物的兇暴，而是全球氣候劇變導致堅果全面歉收，疊加高齡少子化導致的農林邊界（里山）崩潰。
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-20">
+        <div class="glass-card rounded-2xl p-6 border border-stone-800/80 hover:border-rose-500/40 transition-colors group">
+          <div class="text-xs font-serif text-stone-400 mb-2">年度遭捕殺數量</div>
+          <div class="font-mono text-3xl sm:text-4xl font-extrabold text-rose-500 mb-2 group-hover:scale-105 transition-transform origin-left">
+            9,067<span class="text-xl font-normal text-stone-400"> 頭+</span>
+          </div>
+          <p class="text-xs text-stone-400 leading-normal font-light">
+            2023 年度歷史極限紀錄，平均每天有超過 25 頭黑熊遭到獵捕或安樂死處置。
+          </p>
+        </div>
+
+        <div class="glass-card rounded-2xl p-6 border border-stone-800/80 hover:border-amber-500/40 transition-colors group">
+          <div class="text-xs font-serif text-stone-400 mb-2">山毛櫸/櫟樹歉收率</div>
+          <div class="font-mono text-3xl sm:text-4xl font-extrabold text-amber-400 mb-2 group-hover:scale-105 transition-transform origin-left">
+            85.4<span class="text-xl font-normal text-stone-400">%</span>
+          </div>
+          <p class="text-xs text-stone-400 leading-normal font-light">
+            異常高溫與春霜重創主食堅果結實，黑熊入冬前無法累積必要脂肪，被迫鋌而走險。
+          </p>
+        </div>
+
+        <div class="glass-card rounded-2xl p-6 border border-stone-800/80 hover:border-emerald-500/40 transition-colors group">
+          <div class="text-xs font-serif text-stone-400 mb-2">里山林地荒廢率</div>
+          <div class="font-mono text-3xl sm:text-4xl font-extrabold text-emerald-400 mb-2 group-hover:scale-105 transition-transform origin-left">
+            68.2<span class="text-xl font-normal text-stone-400">%</span>
+          </div>
+          <p class="text-xs text-stone-400 leading-normal font-light">
+            農村人口急遽老齡化，昔日由人類伐木割草維持的「緩衝帶」消失，森林直抵住家。
+          </p>
+        </div>
+
+        <div class="glass-card rounded-2xl p-6 border border-stone-800/80 hover:border-blue-500/40 transition-colors group">
+          <div class="text-xs font-serif text-stone-400 mb-2">人熊遭遇傷亡人數</div>
+          <div class="font-mono text-3xl sm:text-4xl font-extrabold text-blue-400 mb-2 group-hover:scale-105 transition-transform origin-left">
+            219<span class="text-xl font-normal text-stone-400"> 人</span>
+          </div>
+          <p class="text-xs text-stone-400 leading-normal font-light">
+            創統計以來最慘重的一年，引發社會空前恐慌，加速催生無差別誘捕與射殺政策。
+          </p>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-3xl p-8 sm:p-12 border border-stone-800 max-w-4xl mx-auto">
+        <h3 class="font-serif text-2xl font-bold text-stone-200 mb-8 text-center">雙重視角的悲劇天平</h3>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 divide-y md:divide-y-0 md:divide-x divide-stone-800">
+          <div class="space-y-4 pt-4 md:pt-0">
+            <div class="flex items-center gap-3">
+              <span class="w-3 h-3 rounded-full bg-emerald-400"></span>
+              <h4 class="font-serif text-lg font-bold text-stone-100">野生黑熊的生存訴求</h4>
+            </div>
+            <ul class="space-y-3 text-sm text-stone-300 font-light leading-relaxed">
+              <li class="flex items-start gap-2">
+                <span class="text-emerald-400 mt-1">▸</span>
+                <span>天性避開人類，但當棲地果實枯竭時，冬眠死亡威脅壓倒了恐懼。</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <span class="text-emerald-400 mt-1">▸</span>
+                <span>廢棄果園裡無人採收的柿子、蘋果與廚餘垃圾，成為致命的誘餌。</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <span class="text-emerald-400 mt-1">▸</span>
+                <span>母熊常攜帶幼崽一同被箱網誘捕，隨後雙雙遭處以「殺處分」。</span>
+              </li>
+            </ul>
+          </div>
+
+          <div class="space-y-4 pt-6 md:pt-0 md:pl-8">
+            <div class="flex items-center gap-3">
+              <span class="w-3 h-3 rounded-full bg-rose-500"></span>
+              <h4 class="font-serif text-lg font-bold text-stone-100">高齡住民的恐懼與自衛</h4>
+            </div>
+            <ul class="space-y-3 text-sm text-stone-300 font-light leading-relaxed">
+              <li class="flex items-start gap-2">
+                <span class="text-rose-400 mt-1">▸</span>
+                <span>獨居長者清晨出門倒垃圾或農作，在毫無防備下遭受襲擊造成重傷。</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <span class="text-rose-400 mt-1">▸</span>
+                <span>偏鄉獵友會成員平均年齡超過 65 歲，裝備人力捉襟見肘，壓力瀕臨崩潰。</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <span class="text-rose-400 mt-1">▸</span>
+                <span>缺乏全體共識的保育與分流對策，使得「全面撲殺」成為唯一的應急手段。</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="mt-10 p-5 rounded-2xl bg-earth-900/90 border border-emerald-500/20 text-center">
+          <p class="text-sm text-stone-300 leading-relaxed">
+            <strong class="text-emerald-400">共存的曙光：</strong>
+            砍伐邊界灌木重塑「里山緩衝帶」、全面普及果園通電防獸柵、移除無人採收果樹以切斷誘因，才是終結血淚循環的根本解答。
+          </p>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ========================================================
+       FOOTER & TRIBUTE
+       ======================================================== -->
+  <footer class="py-12 px-4 bg-earth-950 border-t border-stone-900 text-center text-xs text-stone-500 font-serif">
+    <div class="max-w-xl mx-auto flex flex-col items-center gap-4">
+      <div class="w-8 h-[1px] bg-stone-800"></div>
+      <p class="text-stone-400 text-sm">
+        「願每一頭踏錯邊界的月輪，都能在山巒的雲海深處找到永恆的庇護。」
+      </p>
+      <p>© 2026 沉浸式互動微動效敘事實驗 ｜ 結合 Three.js 3D 廣角生境引擎與 Web Audio 擬真音效</p>
+    </div>
+  </footer>
+
+  <!-- ========================================================
+       ADVANCED THREE.JS WIDE-ANGLE ENGINE & PROCEDURAL AUDIO
+       ======================================================== -->
+  <script>
+    /* ========================================================
+       1. GSAP & SCROLLTRIGGER INITIALIZATION
+       ======================================================== */
+    gsap.registerPlugin(ScrollTrigger, ScrollToPlugin);
+
+    const dynamicPath = document.getElementById('dynamic-curve-path');
+    const movingBead = document.getElementById('moving-bead');
+    const movingBeadGlow = document.getElementById('moving-bead-glow');
+    const progressBar = document.getElementById('scroll-progress-bar');
+    const progressPercentText = document.getElementById('progress-percent');
+    const phaseDisplay = document.getElementById('current-phase-display');
+    const flashOverlay = document.getElementById('flash-overlay');
+
+    const pathLength = dynamicPath.getTotalLength();
+    dynamicPath.style.strokeDasharray = pathLength;
+    dynamicPath.style.strokeDashoffset = pathLength;
+
+    const phaseCheckpoints = [0.05, 0.35, 0.68, 0.96];
+    let currentPhaseIndex = 0;
+
+    const bgPhases = [
+      document.getElementById('bg-phase-1'),
+      document.getElementById('bg-phase-2'),
+      document.getElementById('bg-phase-3'),
+      document.getElementById('bg-phase-4')
+    ];
+
+    const cards = [
+      document.getElementById('card-0'),
+      document.getElementById('card-1'),
+      document.getElementById('card-2'),
+      document.getElementById('card-3')
+    ];
+
+    const hudButtons = [
+      document.getElementById('hud-btn-0'),
+      document.getElementById('hud-btn-1'),
+      document.getElementById('hud-btn-2'),
+      document.getElementById('hud-btn-3')
+    ];
+
+    // Left HUD Elements
+    const bearStatusDot = document.getElementById('bear-status-dot');
+    const bearSceneTitle = document.getElementById('bear-scene-title');
+    const cameraAngleText = document.getElementById('camera-angle-text');
+    const bearHeartrate = document.getElementById('bear-heartrate');
+    const bearEmotionText = document.getElementById('bear-emotion-text');
+    const bearActionText = document.getElementById('bear-action-text');
+    const bearExpressionText = document.getElementById('bear-expression-text');
+    const laserCrosshair = document.getElementById('laser-crosshair');
+
+    const phaseSceneTitles = [
+      '廣角場景一：東北高山深谷・雪前古林',
+      '廣角場景二：里山邊界・自販機與街巷果園',
+      '廣角場景三：市郊警戒區・獵人持槍射擊現場',
+      '廣角場景四：終焉雪原・寂靜昇華之光'
+    ];
+
+    const cameraAngleLabels = [
+      '大廣角俯瞰山脈古杉',
+      '街區全景・果樹與驚慌居民',
+      '斜角荷蘭鏡・獵槍開火對峙',
+      '天頂鳥瞰・雪地血泊與神聖光芒'
+    ];
+
+    const phaseHeartrates = [42, 88, 185, 0];
+
+    const phaseEmotions = [
+      '「山巒間已無果實可覓……媽媽，今年我們真的熬不過寒冬了嗎？」',
+      '「堅硬的柏油平原……那邊有甜美的熟果！為什麼那個人類對著我瘋狂尖叫？」',
+      '「不要開槍……我沒有要傷害你們……救救我……別殺我……」',
+      '「胸口好熱……白色的新月化作了鮮血……硝煙散去，我看見了山峰……」'
+    ];
+
+    const phaseActions = [
+      '生境全景：古杉枯林・母熊於巨石旁飢寒刨掘',
+      '生境全景：母熊直立扒木柵欄探柿・居民尖叫丟籃逃竄',
+      '獵殺全景：獵人舉槍射擊・槍口爆出橘紅火舌與硝煙',
+      '終焉全景：母熊重創倒臥雪原・深紅血泊擴散・靈魂昇華'
+    ];
+
+    const phaseExpressions = [
+      '神態：悲戚低鳴・白月胸痕微弱寒顫',
+      '神態：瞳孔圓睜・微吐舌頭探嗅果香',
+      '神態：極度驚恐悲吼・槍火映照臉龐',
+      '神態：眼瞼安詳閉合・白月被猩紅血跡浸透'
+    ];
+
+    /* ========================================================
+       2. THREE.JS WIDE-ANGLE CINEMATIC SCENE SETUP
+       ======================================================== */
+    const canvasWrapper = document.getElementById('bear-canvas-wrapper');
+    let scene, camera, renderer;
+
+    // Bear parts
+    let bearMasterGroup, bearBodyGroup, bearHeadGroup, bearJaw, bearLeftEye, bearRightEye, bearLeftEyelid, bearRightEyelid;
+    let bearLeftEar, bearRightEar, bearLeftArm, bearRightArm, bearChestCrescent;
+    let furMaterial, crescentMaterial, bloodDecalMesh;
+
+    // Environmental groups
+    let forestEnvGroup, urbanEnvGroup, hunterEnvGroup, aftermathEnvGroup;
+    let hunterGroup, hunterRifle, hunterLaserLine, hunterFlashlight, muzzleFlashMesh, muzzleFlashLight;
+    let panickedCivilianGroup;
+
+    // Lights
+    let ambientLight, mainKeyLight, forestRimLight, urbanStreetLight, vendingMachineLight, sirenRedLight, sirenBlueLight, divineSpotlight;
+    let leafParticles, dustParticles, spiritParticles, smokeParticles;
+
+    // Wide-angle camera waypoints (FOV: 48)
+    const cameraWaypoints = [
+      { pos: new THREE.Vector3(-2.6, 1.8, 5.6), look: new THREE.Vector3(-0.2, 0.4, 0), roll: 0.0 },     // Phase 1: Wide forest
+      { pos: new THREE.Vector3(3.6, 2.2, 5.4), look: new THREE.Vector3(0.1, 0.6, 0), roll: -0.05 },     // Phase 2: Wide city with civilian
+      { pos: new THREE.Vector3(-3.8, 1.8, 4.6), look: new THREE.Vector3(0.2, 0.6, 0), roll: 0.14 },     // Phase 3: Hunter tense dutch angle
+      { pos: new THREE.Vector3(0.0, 7.2, 2.4), look: new THREE.Vector3(0.0, -0.6, 0), roll: 0.0 }       // Phase 4: Top-down crane ascent
+    ];
+
+    let currentCameraPos = new THREE.Vector3().copy(cameraWaypoints[0].pos);
+    let currentCameraLook = new THREE.Vector3().copy(cameraWaypoints[0].look);
+    let currentCameraRoll = 0;
+    let mouseX = 0, mouseY = 0;
+
+    function initThreeDiorama() {
+      const width = canvasWrapper.clientWidth;
+      const height = canvasWrapper.clientHeight;
+
+      scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x080f0c, 0.08);
+
+      // WIDE-ANGLE CAMERA (FOV 48 for expansive environmental diorama)
+      camera = new THREE.PerspectiveCamera(48, width / height, 0.1, 100);
+      camera.position.copy(currentCameraPos);
+      camera.lookAt(currentCameraLook);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.35;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      canvasWrapper.appendChild(renderer.domElement);
+
+      // LIGHTING RIG
+      ambientLight = new THREE.AmbientLight(0x0e1814, 1.6);
+      scene.add(ambientLight);
+
+      mainKeyLight = new THREE.DirectionalLight(0xe2e8f0, 2.4);
+      mainKeyLight.position.set(5, 6, 6);
+      mainKeyLight.castShadow = true;
+      scene.add(mainKeyLight);
+
+      forestRimLight = new THREE.DirectionalLight(0x10b981, 3.0);
+      forestRimLight.position.set(-5, 4, -5);
+      scene.add(forestRimLight);
+
+      urbanStreetLight = new THREE.SpotLight(0xf59e0b, 0, 18, Math.PI / 4, 0.4);
+      urbanStreetLight.position.set(2.8, 5.0, 1.5);
+      scene.add(urbanStreetLight);
+
+      // Vending Machine Neon Cyan Light
+      vendingMachineLight = new THREE.PointLight(0x06b6d4, 0, 8);
+      vendingMachineLight.position.set(3.8, -0.2, 0.2);
+      scene.add(vendingMachineLight);
+
+      sirenRedLight = new THREE.PointLight(0xef4444, 0, 16);
+      sirenRedLight.position.set(-4.5, 2.5, 2);
+      scene.add(sirenRedLight);
+
+      sirenBlueLight = new THREE.PointLight(0x3b82f6, 0, 16);
+      sirenBlueLight.position.set(4.5, 2.5, 2);
+      scene.add(sirenBlueLight);
+
+      divineSpotlight = new THREE.SpotLight(0xfff7ed, 0, 24, Math.PI / 3.2, 0.35);
+      divineSpotlight.position.set(0, 8, 1);
+      scene.add(divineSpotlight);
+
+      // ASSET CREATION
+      buildArticulatedBear();
+      buildWideForestEnvironment();
+      buildWideUrbanEnvironment();
+      buildWideHunterAndSiege();
+      buildAftermathEnvironment();
+      buildParticleFX();
+
+      // Mouse Parallax
+      canvasWrapper.addEventListener('mousemove', (e) => {
+        const rect = canvasWrapper.getBoundingClientRect();
+        mouseX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        mouseY = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
+      });
+      canvasWrapper.addEventListener('mouseleave', () => {
+        mouseX = 0;
+        mouseY = 0;
+      });
+
+      // Window resize
+      window.addEventListener('resize', onThreeResize);
+    }
+
+    /* ----------------------------------------------------
+       2.1 ARTICULATED 3D BEAR WITH COMPLETE V-CRESCENT EMBLEM
+       ---------------------------------------------------- */
+    function buildArticulatedBear() {
+      bearMasterGroup = new THREE.Group();
+      bearMasterGroup.position.set(0, -0.5, 0);
+
+      furMaterial = new THREE.MeshStandardMaterial({
+        color: 0x111614,
+        roughness: 0.7,
+        metalness: 0.12,
+        flatShading: false
+      });
+
+      const snoutMaterial = new THREE.MeshStandardMaterial({ color: 0x1e2722, roughness: 0.5 });
+      const noseMaterial = new THREE.MeshStandardMaterial({ color: 0x050807, roughness: 0.15 });
+      const innerEarMat = new THREE.MeshStandardMaterial({ color: 0x27332c, roughness: 0.9 });
+      const eyeMaterial = new THREE.MeshPhysicalMaterial({
+        color: 0x090604,
+        roughness: 0.08,
+        metalness: 0.1,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.05
+      });
+      const tongueMat = new THREE.MeshStandardMaterial({ color: 0xc05665, roughness: 0.4 });
+
+      // Torso & Spine
+      bearBodyGroup = new THREE.Group();
+      const torsoGeo = new THREE.SphereGeometry(1.25, 32, 24);
+      torsoGeo.scale(1.05, 1.3, 0.96);
+      const torso = new THREE.Mesh(torsoGeo, furMaterial);
+      torso.position.y = -0.2;
+      bearBodyGroup.add(torso);
+
+      // --- MATHEMATICALLY CONFORMAL CHEST V-CRESCENT (精準貼合胸腔曲面，修長優美月輪紋，保證零穿模) ---
+      function createConformalCrescentMesh() {
+        const uSegs = 48; // Smooth horizontal curvature wrapping shoulders
+        const vSegs = 10; // Smooth vertical dip into V collar
+        const geo = new THREE.BufferGeometry();
+        const positions = [];
+        const uvs = [];
+        const indices = [];
+
+        // Torso Ellipsoid Semi-Axes (centered at y = -0.2):
+        const Rx = 1.25 * 1.05; // 1.3125
+        const Ry = 1.25 * 1.3;  // 1.625
+        const Rz = 1.25 * 0.96; // 1.20
+        const clearance = 0.036; // Positive outward clearance preventing fur clipping
+
+        // Slender, authentic Japanese Asiatic Black Bear chest crescent (月輪紋)
+        const thetaMax = 0.32; // Slender width (~36 deg arc), centered on chest between shoulders
+
+        for (let j = 0; j <= vSegs; j++) {
+          const v = j / vSegs;
+          for (let i = 0; i <= uSegs; i++) {
+            const u = (i / uSegs) * 2 - 1; // -1 (left shoulder) to +1 (right shoulder)
+            const theta = u * thetaMax;
+
+            // Positioned high on upper sternum / clavicle, dipping gracefully into a slender V
+            // Center (u=0): phiUpper = 0.40, phiLower = 0.29 (slender vertical height)
+            // Tips (u=+-1): phiUpper = 0.51, phiLower = 0.51 (tapers to sharp tips towards shoulders)
+            const phiUpper = 0.40 + (u * u) * 0.11;
+            const phiLower = 0.29 + (u * u) * 0.22;
+            const phi = phiLower + v * (phiUpper - phiLower);
+
+            // Calculate exact point on outer hull of bear's chest
+            const x = (Rx + clearance) * Math.cos(phi) * Math.sin(theta);
+            const y = -0.2 + (Ry + clearance) * Math.sin(phi);
+            const z = (Rz + clearance) * Math.cos(phi) * Math.cos(theta);
+
+            positions.push(x, y, z);
+            uvs.push((u + 1) / 2, v);
+          }
+        }
+
+        const rowStride = uSegs + 1;
+        for (let j = 0; j < vSegs; j++) {
+          for (let i = 0; i < uSegs; i++) {
+            const p1 = j * rowStride + i;
+            const p2 = p1 + 1;
+            const p3 = (j + 1) * rowStride + i;
+            const p4 = p3 + 1;
+
+            indices.push(p1, p2, p3);
+            indices.push(p2, p4, p3);
+          }
+        }
+
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+
+        crescentMaterial = new THREE.MeshStandardMaterial({
+          color: 0xfcfbfa,
+          emissive: 0xfffae0,
+          emissiveIntensity: 0.45,
+          roughness: 0.35,
+          metalness: 0.02,
+          side: THREE.DoubleSide
+        });
+
+        const mesh = new THREE.Mesh(geo, crescentMaterial);
+        return mesh;
+      }
+
+      bearChestCrescent = createConformalCrescentMesh();
+      bearBodyGroup.add(bearChestCrescent);
+
+      // Forelegs & Paws
+      const armGeo = new THREE.CylinderGeometry(0.24, 0.32, 1.25, 18);
+      const pawGeo = new THREE.SphereGeometry(0.3, 16, 12);
+      pawGeo.scale(1.2, 0.6, 1.3);
+
+      bearLeftArm = new THREE.Group();
+      bearLeftArm.position.set(-0.85, -0.4, 0.2);
+      const lArmMesh = new THREE.Mesh(armGeo, furMaterial);
+      lArmMesh.position.y = -0.45;
+      const lPawMesh = new THREE.Mesh(pawGeo, furMaterial);
+      lPawMesh.position.set(0, -1.0, 0.15);
+      bearLeftArm.add(lArmMesh, lPawMesh);
+      bearBodyGroup.add(bearLeftArm);
+
+      bearRightArm = new THREE.Group();
+      bearRightArm.position.set(0.85, -0.4, 0.2);
+      const rArmMesh = new THREE.Mesh(armGeo, furMaterial);
+      rArmMesh.position.y = -0.45;
+      const rPawMesh = new THREE.Mesh(pawGeo, furMaterial);
+      rPawMesh.position.set(0, -1.0, 0.15);
+      bearRightArm.add(rArmMesh, rPawMesh);
+      bearBodyGroup.add(bearRightArm);
+
+      // Head & Facial Expressions
+      bearHeadGroup = new THREE.Group();
+      bearHeadGroup.position.set(0, 0.98, 0.2);
+
+      const craniumGeo = new THREE.SphereGeometry(0.82, 32, 24);
+      craniumGeo.scale(1.08, 0.96, 1.02);
+      const cranium = new THREE.Mesh(craniumGeo, furMaterial);
+      bearHeadGroup.add(cranium);
+
+      const snoutGeo = new THREE.CylinderGeometry(0.34, 0.46, 0.58, 24);
+      const snout = new THREE.Mesh(snoutGeo, snoutMaterial);
+      snout.position.set(0, -0.1, 0.72);
+      snout.rotation.x = Math.PI / 2;
+      bearHeadGroup.add(snout);
+
+      const noseGeo = new THREE.SphereGeometry(0.12, 16, 12);
+      noseGeo.scale(1.3, 0.85, 0.9);
+      const nose = new THREE.Mesh(noseGeo, noseMaterial);
+      nose.position.set(0, -0.02, 1.02);
+      bearHeadGroup.add(nose);
+
+      // Articulated Jaw with Tongue
+      bearJaw = new THREE.Group();
+      bearJaw.position.set(0, -0.22, 0.45);
+      const jawGeo = new THREE.CylinderGeometry(0.24, 0.32, 0.48, 16);
+      const jawMesh = new THREE.Mesh(jawGeo, snoutMaterial);
+      jawMesh.rotation.x = Math.PI / 2;
+      jawMesh.position.set(0, 0, 0.2);
+      const tongueGeo = new THREE.SphereGeometry(0.12, 12, 8);
+      tongueGeo.scale(1.1, 0.4, 1.6);
+      const tongue = new THREE.Mesh(tongueGeo, tongueMat);
+      tongue.position.set(0, 0.08, 0.25);
+      bearJaw.add(jawMesh, tongue);
+      bearHeadGroup.add(bearJaw);
+
+      // Articulated Large Round Ears
+      const earOuterGeo = new THREE.SphereGeometry(0.34, 20, 16);
+      earOuterGeo.scale(1.0, 1.0, 0.35);
+      const earInnerGeo = new THREE.SphereGeometry(0.23, 16, 16);
+      earInnerGeo.scale(1.0, 1.0, 0.25);
+
+      bearLeftEar = new THREE.Group();
+      bearLeftEar.position.set(-0.68, 0.64, 0.05);
+      const lEarOut = new THREE.Mesh(earOuterGeo, furMaterial);
+      const lEarIn = new THREE.Mesh(earInnerGeo, innerEarMat);
+      lEarIn.position.z = 0.06;
+      bearLeftEar.add(lEarOut, lEarIn);
+      bearHeadGroup.add(bearLeftEar);
+
+      bearRightEar = new THREE.Group();
+      bearRightEar.position.set(0.68, 0.64, 0.05);
+      const rEarOut = new THREE.Mesh(earOuterGeo, furMaterial);
+      const rEarIn = new THREE.Mesh(earInnerGeo, innerEarMat);
+      rEarIn.position.z = 0.06;
+      bearRightEar.add(rEarOut, rEarIn);
+      bearHeadGroup.add(bearRightEar);
+
+      // Eyes & Dynamic Eyelids
+      const eyeGeo = new THREE.SphereGeometry(0.095, 16, 16);
+      bearLeftEye = new THREE.Mesh(eyeGeo, eyeMaterial);
+      bearLeftEye.position.set(-0.31, 0.11, 0.75);
+      bearRightEye = new THREE.Mesh(eyeGeo, eyeMaterial);
+      bearRightEye.position.set(0.31, 0.11, 0.75);
+
+      const glintGeo = new THREE.SphereGeometry(0.024, 8, 8);
+      const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const glintL = new THREE.Mesh(glintGeo, glintMat);
+      glintL.position.set(-0.32, 0.14, 0.83);
+      const glintR = new THREE.Mesh(glintGeo, glintMat);
+      glintR.position.set(0.3, 0.14, 0.83);
+      bearHeadGroup.add(bearLeftEye, bearRightEye, glintL, glintR);
+
+      const eyelidGeo = new THREE.SphereGeometry(0.105, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2);
+      const eyelidMat = new THREE.MeshStandardMaterial({ color: 0x161e1a, roughness: 0.8 });
+      bearLeftEyelid = new THREE.Mesh(eyelidGeo, eyelidMat);
+      bearLeftEyelid.position.set(-0.31, 0.11, 0.75);
+      bearLeftEyelid.rotation.x = -Math.PI / 4;
+
+      bearRightEyelid = new THREE.Mesh(eyelidGeo, eyelidMat);
+      bearRightEyelid.position.set(0.31, 0.11, 0.75);
+      bearRightEyelid.rotation.x = -Math.PI / 4;
+      bearHeadGroup.add(bearLeftEyelid, bearRightEyelid);
+
+      bearBodyGroup.add(bearHeadGroup);
+      bearMasterGroup.add(bearBodyGroup);
+      scene.add(bearMasterGroup);
+    }
+
+    /* ----------------------------------------------------
+       2.2 3D WIDE-ANGLE DEEP MOUNTAIN FOREST (古林巨杉與山脈)
+       ---------------------------------------------------- */
+    function buildWideForestEnvironment() {
+      forestEnvGroup = new THREE.Group();
+
+      const barkMat = new THREE.MeshStandardMaterial({ color: 0x1c241f, roughness: 0.9 });
+      const pineFoliageMat = new THREE.MeshStandardMaterial({ color: 0x0f291c, roughness: 0.85 });
+      const mossGroundMat = new THREE.MeshStandardMaterial({ color: 0x131f18, roughness: 0.95 });
+      const rockMat = new THREE.MeshStandardMaterial({ color: 0x272c29, roughness: 0.9 });
+
+      // Expansive Ground Terrain
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(28, 28), mossGroundMat);
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.y = -1.6;
+      ground.receiveShadow = true;
+      forestEnvGroup.add(ground);
+
+      // Huge Mountain Boulders / Rocks (高山巨石)
+      function addRock(x, z, sx, sy, sz) {
+        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.0, 1), rockMat);
+        rock.scale.set(sx, sy, sz);
+        rock.position.set(x, -1.6 + sy * 0.6, z);
+        forestEnvGroup.add(rock);
+      }
+      addRock(-3.5, 0.5, 1.4, 1.1, 1.2);
+      addRock(3.8, -1.5, 1.8, 1.4, 1.5);
+      addRock(-2.2, -4.0, 2.8, 2.2, 2.0);
+
+      // Ancient Cedar / Pine Conifer Trees (巨大古杉樹群)
+      function createTallConifer(x, z, h, r) {
+        const tree = new THREE.Group();
+        tree.position.set(x, -1.6, z);
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.45, h, 10), barkMat);
+        trunk.position.y = h / 2;
+        tree.add(trunk);
+
+        // Layered foliage cones
+        for (let i = 0; i < 4; i++) {
+          const cone = new THREE.Mesh(
+            new THREE.ConeGeometry(r * (1 - i * 0.18), 2.2, 8),
+            pineFoliageMat
+          );
+          cone.position.y = h * 0.45 + i * 1.3;
+          tree.add(cone);
+        }
+        return tree;
+      }
+
+      forestEnvGroup.add(createTallConifer(-4.8, -2.5, 8.5, 2.2));
+      forestEnvGroup.add(createTallConifer(-3.2, -4.5, 9.5, 2.4));
+      forestEnvGroup.add(createTallConifer(4.5, -3.2, 8.0, 2.0));
+      forestEnvGroup.add(createTallConifer(2.8, -5.5, 10.0, 2.6));
+
+      // Barren Gnarled Beech Trees (枯死山毛櫸)
+      function createBeech(x, z) {
+        const tree = new THREE.Group();
+        tree.position.set(x, -1.6, z);
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.38, 5.0, 10), barkMat);
+        trunk.position.y = 2.5;
+        const b1 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.15, 2.6, 8), barkMat);
+        b1.position.set(-0.7, 3.8, 0);
+        b1.rotation.z = 0.65;
+        const b2 = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.12, 2.2, 8), barkMat);
+        b2.position.set(0.8, 4.2, 0.2);
+        b2.rotation.z = -0.7;
+        tree.add(trunk, b1, b2);
+        return tree;
+      }
+      forestEnvGroup.add(createBeech(-1.8, -1.5));
+      forestEnvGroup.add(createBeech(1.6, -1.8));
+
+      scene.add(forestEnvGroup);
+    }
+
+    /* ----------------------------------------------------
+       2.3 3D WIDE-ANGLE URBAN SATOYAMA WITH PANICKED CIVILIAN
+       ---------------------------------------------------- */
+    function buildWideUrbanEnvironment() {
+      urbanEnvGroup = new THREE.Group();
+
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0x2e2318, roughness: 0.85 });
+      const asphaltMat = new THREE.MeshStandardMaterial({ color: 0x16181b, roughness: 0.6 });
+      const persimmonMat = new THREE.MeshStandardMaterial({
+        color: 0xf97316,
+        emissive: 0xea580c,
+        emissiveIntensity: 0.5,
+        roughness: 0.3
+      });
+      const concreteMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 });
+
+      // Expansive Asphalt Road & Crosswalk (日本斑馬線街道)
+      const road = new THREE.Mesh(new THREE.PlaneGeometry(28, 12), asphaltMat);
+      road.rotation.x = -Math.PI / 2;
+      road.position.set(0, -1.58, 2.5);
+      urbanEnvGroup.add(road);
+
+      // Crosswalk Stripes (斑馬線紋理)
+      for (let i = -5; i <= 5; i++) {
+        const stripe = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.5, 3.2),
+          new THREE.MeshBasicMaterial({ color: 0xe2e8f0 })
+        );
+        stripe.rotation.x = -Math.PI / 2;
+        stripe.position.set(i * 0.9, -1.57, 2.2);
+        urbanEnvGroup.add(stripe);
+      }
+
+      // Concrete Sidewalk Curb (人行道水泥邊石)
+      const curb = new THREE.Mesh(new THREE.BoxGeometry(28, 0.2, 1.2), concreteMat);
+      curb.position.set(0, -1.5, -0.6);
+      urbanEnvGroup.add(curb);
+
+      // Japanese Vending Machine (經典日本街邊飲料自動販賣機 - 藍紅冷光)
+      const vmGroup = new THREE.Group();
+      vmGroup.position.set(3.8, -0.65, 0.3);
+      const vmBody = new THREE.Mesh(
+        new THREE.BoxGeometry(1.2, 1.9, 0.8),
+        new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.5, roughness: 0.3 })
+      );
+      const vmDisplay = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.0, 1.2),
+        new THREE.MeshBasicMaterial({ color: 0x06b6d4 })
+      );
+      vmDisplay.position.set(0, 0.2, 0.41);
+      vmGroup.add(vmBody, vmDisplay);
+      urbanEnvGroup.add(vmGroup);
+
+      // Street Lamp Pole with Glowing Sodium Light (路燈桿)
+      const lamp = new THREE.Group();
+      lamp.position.set(2.8, -1.6, 1.2);
+      const pole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.08, 0.1, 5.2, 12),
+        new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.8 })
+      );
+      pole.position.y = 2.6;
+      const head = new THREE.Mesh(
+        new THREE.BoxGeometry(0.8, 0.2, 0.4),
+        new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+      );
+      head.position.set(-0.35, 5.2, 0);
+      lamp.add(pole, head);
+      urbanEnvGroup.add(lamp);
+
+      // Garden Wooden Fence & Persimmon Tree
+      const fence = new THREE.Group();
+      fence.position.set(1.4, -1.6, -0.6);
+      for (let i = -3; i <= 3; i++) {
+        const slat = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.6, 0.04), woodMat);
+        slat.position.x = i * 0.22;
+        slat.position.y = 0.8;
+        fence.add(slat);
+      }
+      urbanEnvGroup.add(fence);
+
+      const persimmonTree = new THREE.Group();
+      persimmonTree.position.set(1.9, -1.6, -1.0);
+      const pTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 4.0, 10), woodMat);
+      pTrunk.position.y = 2.0;
+      persimmonTree.add(pTrunk);
+
+      const pPositions = [
+        [0.4, 2.6, 0.4], [-0.3, 2.3, 0.6], [0.1, 2.9, 0.2],
+        [-0.5, 2.7, 0.1], [0.6, 2.2, 0.5], [0.3, 1.9, 0.7]
+      ];
+      pPositions.forEach(pos => {
+        const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), persimmonMat);
+        fruit.position.set(...pos);
+        persimmonTree.add(fruit);
+      });
+      urbanEnvGroup.add(persimmonTree);
+
+      // --- PANICKED CIVILIAN RESIDENT (驚恐萬狀的倒垃圾居民模型) ---
+      panickedCivilianGroup = new THREE.Group();
+      panickedCivilianGroup.position.set(-2.8, -1.6, 2.0);
+      panickedCivilianGroup.rotation.y = Math.PI / 3;
+
+      const clothesMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.8 }); // Blue jacket
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xfbcfe8, roughness: 0.6 });
+
+      // Torso & Pants
+      const cTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 1.1, 10), clothesMat);
+      cTorso.position.y = 1.15;
+      const cPants = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.7, 10), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+      cPants.position.y = 0.4;
+      panickedCivilianGroup.add(cTorso, cPants);
+
+      // Head with Screaming Open Mouth & Popped Eyes
+      const cHead = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12), skinMat);
+      cHead.position.y = 1.85;
+
+      // Screaming wide-open mouth (黑色張大的尖叫嘴巴)
+      const mouthOpen = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.06, 0.04, 12),
+        new THREE.MeshBasicMaterial({ color: 0x000000 })
+      );
+      mouthOpen.rotation.x = Math.PI / 2;
+      mouthOpen.position.set(0, -0.04, 0.16);
+      cHead.add(mouthOpen);
+
+      // Terrified White Popped Eyes
+      const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      eyeL.position.set(-0.06, 0.05, 0.14);
+      const eyeR = eyeL.clone();
+      eyeR.position.x = 0.06;
+      cHead.add(eyeL, eyeR);
+      panickedCivilianGroup.add(cHead);
+
+      // Hands thrown in air in panic (驚駭抱頭/高舉雙手)
+      const cArmL = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.7, 8), clothesMat);
+      cArmL.position.set(-0.35, 1.6, 0);
+      cArmL.rotation.z = 2.5; // Hands in air
+      const cArmR = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.7, 8), clothesMat);
+      cArmR.position.set(0.35, 1.6, 0);
+      cArmR.rotation.z = -2.5;
+      panickedCivilianGroup.add(cArmL, cArmR);
+
+      // Dropped Garbage Basket & Fallen Apples (掉落翻滾的菜籃)
+      const basket = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.22, 0.15, 0.35, 12),
+        new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.9 })
+      );
+      basket.position.set(0.6, 0.15, 0.4);
+      basket.rotation.z = 1.2;
+      panickedCivilianGroup.add(basket);
+
+      urbanEnvGroup.add(panickedCivilianGroup);
+
+      urbanEnvGroup.visible = false;
+      scene.add(urbanEnvGroup);
+    }
+
+    /* ----------------------------------------------------
+       2.4 3D WIDE-ANGLE HUNTER WITH RIFLE FIRING ACTION & MUZZLE FLASH
+       ---------------------------------------------------- */
+    function buildWideHunterAndSiege() {
+      hunterEnvGroup = new THREE.Group();
+
+      const hunterCoatMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.9 });
+      const hunterVestMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.8 }); // Fluorescent Hunter Orange Vest
+      const rifleMetalMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.95, roughness: 0.15 });
+
+      // Police Patrol Car in Background (警車剪影與旋轉警燈)
+      const patrolCar = new THREE.Group();
+      patrolCar.position.set(-5.5, -0.9, -1.0);
+      patrolCar.rotation.y = Math.PI / 4;
+      const carBody = new THREE.Mesh(
+        new THREE.BoxGeometry(3.6, 1.1, 1.6),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a })
+      );
+      const carRoof = new THREE.Mesh(
+        new THREE.BoxGeometry(1.8, 0.8, 1.4),
+        new THREE.MeshStandardMaterial({ color: 0xffffff })
+      );
+      carRoof.position.set(-0.2, 0.9, 0);
+      // Red lightbar
+      const lightbar = new THREE.Mesh(
+        new THREE.BoxGeometry(0.8, 0.15, 0.3),
+        new THREE.MeshBasicMaterial({ color: 0xef4444 })
+      );
+      lightbar.position.set(-0.2, 1.4, 0);
+      patrolCar.add(carBody, carRoof, lightbar);
+      hunterEnvGroup.add(patrolCar);
+
+      // Detailed Armed Hunter / Shooter Taking Aim (平舉獵槍瞄準開槍的獵人)
+      hunterGroup = new THREE.Group();
+      hunterGroup.position.set(-3.6, -1.6, 1.8);
+      hunterGroup.rotation.y = Math.PI / 3.4;
+
+      const hTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.24, 1.3, 12), hunterVestMat);
+      hTorso.position.y = 1.3;
+      const hLegL = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.85, 8), hunterCoatMat);
+      hLegL.position.set(-0.16, 0.42, 0);
+      const hLegR = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.85, 8), hunterCoatMat);
+      hLegR.position.set(0.16, 0.42, 0);
+      hunterGroup.add(hTorso, hLegL, hLegR);
+
+      // Head with Hunting Cap
+      const hHead = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 12), hunterCoatMat);
+      hHead.position.y = 2.1;
+      const hCap = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.08, 12), hunterVestMat);
+      hCap.position.set(0, 2.22, 0.05);
+      hunterGroup.add(hHead, hCap);
+
+      // The Double-Barrel Hunting Shotgun (雙管步槍)
+      hunterRifle = new THREE.Group();
+      hunterRifle.position.set(0.25, 1.65, 0.3);
+      hunterRifle.rotation.y = -0.15;
+
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.035, 1.5, 8), rifleMetalMat);
+      barrel.rotation.x = Math.PI / 2;
+      barrel.position.z = 0.75;
+      const stock = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.14, 0.45), hunterCoatMat);
+      stock.position.z = -0.18;
+      hunterRifle.add(barrel, stock);
+
+      // Dynamic Muzzle Flash Cone & Flashlight at Barrel Tip (槍口開火火舌爆閃)
+      const flashGeo = new THREE.ConeGeometry(0.25, 0.7, 8);
+      flashGeo.rotateX(Math.PI / 2);
+      muzzleFlashMesh = new THREE.Mesh(
+        flashGeo,
+        new THREE.MeshBasicMaterial({ color: 0xffaa00, transparent: true, opacity: 0 })
+      );
+      muzzleFlashMesh.position.set(0, 0, 1.8);
+      hunterRifle.add(muzzleFlashMesh);
+
+      muzzleFlashLight = new THREE.PointLight(0xff7700, 0, 15);
+      muzzleFlashLight.position.set(0, 0, 1.8);
+      hunterRifle.add(muzzleFlashLight);
+
+      // Tactical Weapon Spotlight
+      hunterFlashlight = new THREE.SpotLight(0xffffff, 4.5, 18, Math.PI / 6, 0.3);
+      hunterFlashlight.position.set(0, 0, 1.4);
+      hunterFlashlight.target.position.set(3.6, 0.5, -1.8);
+      hunterRifle.add(hunterFlashlight);
+      hunterRifle.add(hunterFlashlight.target);
+
+      // Visible Red Laser Sight Aiming Directly at Bear's Crescent (雷射光束直指胸口月輪)
+      const laserGeo = new THREE.CylinderGeometry(0.009, 0.009, 4.8, 6);
+      const laserMat = new THREE.MeshBasicMaterial({ color: 0xff0033 });
+      hunterLaserLine = new THREE.Mesh(laserGeo, laserMat);
+      hunterLaserLine.rotation.x = Math.PI / 2;
+      hunterLaserLine.position.set(0, 0, 2.4);
+      hunterRifle.add(hunterLaserLine);
+
+      hunterGroup.add(hunterRifle);
+      hunterEnvGroup.add(hunterGroup);
+
+      // Steel Box Trap in Background
+      const trapMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.9, wireframe: true });
+      const trap = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.6, 2.6), trapMat);
+      trap.position.set(2.2, -0.8, -1.2);
+      hunterEnvGroup.add(trap);
+
+      hunterEnvGroup.visible = false;
+      scene.add(hunterEnvGroup);
+    }
+
+    /* ----------------------------------------------------
+       2.5 3D AFTERMATH & BLOOD DECAL ENVIRONMENT
+       ---------------------------------------------------- */
+    function buildAftermathEnvironment() {
+      aftermathEnvGroup = new THREE.Group();
+
+      const snowMat = new THREE.MeshStandardMaterial({ color: 0xdedede, roughness: 0.85 });
+      const snowGround = new THREE.Mesh(new THREE.PlaneGeometry(28, 28), snowMat);
+      snowGround.rotation.x = -Math.PI / 2;
+      snowGround.position.y = -1.59;
+      aftermathEnvGroup.add(snowGround);
+
+      // Blood Decal (雪地擴散的深紅血痕)
+      const bloodShape = new THREE.Shape();
+      bloodShape.moveTo(0, 0);
+      bloodShape.bezierCurveTo(0.7, 0.5, 0.9, -0.7, 0.1, -0.9);
+      bloodShape.bezierCurveTo(-0.7, -1.0, -1.0, -0.3, -0.6, 0.5);
+      bloodShape.bezierCurveTo(-0.3, 0.8, 0.4, 0.9, 0.8, 0.4);
+      const bloodGeo = new THREE.ShapeGeometry(bloodShape);
+      const bloodMat = new THREE.MeshStandardMaterial({
+        color: 0x880815,
+        roughness: 0.2,
+        metalness: 0.1,
+        transparent: true,
+        opacity: 0.9
+      });
+      bloodDecalMesh = new THREE.Mesh(bloodGeo, bloodMat);
+      bloodDecalMesh.rotation.x = -Math.PI / 2;
+      bloodDecalMesh.position.set(0.2, -1.58, 0.2);
+      bloodDecalMesh.scale.set(0.1, 0.1, 0.1);
+      aftermathEnvGroup.add(bloodDecalMesh);
+
+      aftermathEnvGroup.visible = false;
+      scene.add(aftermathEnvGroup);
+    }
+
+    /* ----------------------------------------------------
+       2.6 3D PROCEDURAL PARTICLE EFFECTS (LEAVES, SPARKS, SPIRIT, SMOKE)
+       ---------------------------------------------------- */
+    function buildParticleFX() {
+      // Forest Leaves
+      const leafCount = 160;
+      const leafGeo = new THREE.BufferGeometry();
+      const leafPos = new Float32Array(leafCount * 3);
+      for (let i = 0; i < leafCount * 3; i += 3) {
+        leafPos[i] = (Math.random() - 0.5) * 12;
+        leafPos[i + 1] = Math.random() * 7 - 1.5;
+        leafPos[i + 2] = (Math.random() - 0.5) * 8;
+      }
+      leafGeo.setAttribute('position', new THREE.BufferAttribute(leafPos, 3));
+      leafParticles = new THREE.Points(
+        leafGeo,
+        new THREE.PointsMaterial({ color: 0x34d399, size: 0.08, transparent: true, opacity: 0.7 })
+      );
+      scene.add(leafParticles);
+
+      // Highway Dust
+      const dustCount = 180;
+      const dustGeo = new THREE.BufferGeometry();
+      const dustPos = new Float32Array(dustCount * 3);
+      for (let i = 0; i < dustCount * 3; i += 3) {
+        dustPos[i] = (Math.random() - 0.5) * 10;
+        dustPos[i + 1] = Math.random() * 6 - 1.5;
+        dustPos[i + 2] = (Math.random() - 0.5) * 6;
+      }
+      dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+      dustParticles = new THREE.Points(
+        dustGeo,
+        new THREE.PointsMaterial({ color: 0xfbbf24, size: 0.06, transparent: true, opacity: 0 })
+      );
+      scene.add(dustParticles);
+
+      // Ascending Soul Lights
+      const spiritCount = 260;
+      const spiritGeo = new THREE.BufferGeometry();
+      const spiritPos = new Float32Array(spiritCount * 3);
+      for (let i = 0; i < spiritCount * 3; i += 3) {
+        spiritPos[i] = (Math.random() - 0.5) * 6;
+        spiritPos[i + 1] = Math.random() * 7 - 2;
+        spiritPos[i + 2] = (Math.random() - 0.5) * 6;
+      }
+      spiritGeo.setAttribute('position', new THREE.BufferAttribute(spiritPos, 3));
+      spiritParticles = new THREE.Points(
+        spiritGeo,
+        new THREE.PointsMaterial({ color: 0xff385c, size: 0.09, transparent: true, opacity: 0 })
+      );
+      scene.add(spiritParticles);
+    }
+
+    function onThreeResize() {
+      if (!canvasWrapper || !renderer || !camera) return;
+      const width = canvasWrapper.clientWidth;
+      const height = canvasWrapper.clientHeight;
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height);
+    }
+
+    /* ----------------------------------------------------
+       2.7 MAIN 3D RENDER & POSE/CAMERA CHOREOGRAPHY LOOP
+       ---------------------------------------------------- */
+    let clock = new THREE.Clock();
+
+    function animateThreeDiorama() {
+      requestAnimationFrame(animateThreeDiorama);
+      const time = clock.getElapsedTime();
+
+      // CAMERA INTERPOLATION TO CURRENT WAYPOINT (CINEMATIC CAMERA CUTS)
+      camera.position.lerp(currentCameraPos, 0.05);
+      
+      const parallaxTargetLook = new THREE.Vector3().copy(currentCameraLook);
+      parallaxTargetLook.x += mouseX * 0.35;
+      parallaxTargetLook.y += mouseY * 0.25;
+      camera.lookAt(parallaxTargetLook);
+      camera.rotation.z = THREE.MathUtils.lerp(camera.rotation.z, currentCameraRoll, 0.05);
+
+      // DYNAMIC BEAR EXPRESSION & POSE MUTATION
+      if (bearMasterGroup) {
+        if (currentPhaseIndex === 0) {
+          // --- PHASE 1: FORAGING IN ANCIENT DEEP FOREST ---
+          bearMasterGroup.position.set(0, -0.65, 0);
+          bearBodyGroup.rotation.x = THREE.MathUtils.lerp(bearBodyGroup.rotation.x, 0.22, 0.05);
+          bearHeadGroup.rotation.x = -0.3 + Math.sin(time * 2.0) * 0.08;
+          bearHeadGroup.rotation.y = Math.sin(time * 1.2) * 0.14;
+
+          bearJaw.rotation.x = 0.08 + Math.sin(time * 24) * 0.03; // Cold shiver
+          bearLeftEar.rotation.z = -0.55;
+          bearRightEar.rotation.z = 0.55;
+
+          bearLeftEyelid.rotation.x = -0.3;
+          bearRightEyelid.rotation.x = -0.3;
+
+          bearLeftArm.rotation.x = 0.45;
+          bearRightArm.rotation.x = 0.45;
+
+        } else if (currentPhaseIndex === 1) {
+          // --- PHASE 2: REARING UP TO FORAGE ON PERSIMMON TREE & PANICKED RESIDENT ---
+          bearMasterGroup.position.set(0.35, -0.4, 0.1);
+          bearBodyGroup.rotation.x = THREE.MathUtils.lerp(bearBodyGroup.rotation.x, -0.25, 0.05);
+          bearHeadGroup.rotation.x = 0.3 + Math.sin(time * 1.5) * 0.05;
+          bearHeadGroup.rotation.y = 0.38 + Math.sin(time * 0.8) * 0.18;
+
+          bearJaw.rotation.x = 0.24 + Math.sin(time * 3) * 0.06;
+          bearLeftEar.rotation.z = -0.22;
+          bearRightEar.rotation.z = 0.22;
+
+          bearLeftEyelid.rotation.x = -0.75;
+          bearRightEyelid.rotation.x = -0.75;
+
+          bearLeftArm.rotation.x = -0.4 + Math.sin(time * 2.5) * 0.1;
+          bearRightArm.rotation.x = -0.55 + Math.sin(time * 2.5 + 1) * 0.1;
+
+          // Civilian shaking in terror
+          if (panickedCivilianGroup) {
+            panickedCivilianGroup.position.x = -2.8 + Math.sin(time * 26) * 0.02;
+          }
+
+        } else if (currentPhaseIndex === 2) {
+          // --- PHASE 3: CORNERED IN HIGH PANIC BY HUNTERS & RIFLES ---
+          bearMasterGroup.position.set(0, -0.55, -0.2);
+          bearBodyGroup.rotation.x = THREE.MathUtils.lerp(bearBodyGroup.rotation.x, 0.12, 0.05);
+          bearHeadGroup.rotation.x = 0.2 + Math.sin(time * 8.0) * 0.08;
+          bearHeadGroup.rotation.y = -0.35 + Math.sin(time * 12.0) * 0.04;
+
+          bearJaw.rotation.x = 0.48 + Math.sin(time * 8.0) * 0.14; // Roaring in fright
+          bearLeftEar.rotation.z = -0.85;
+          bearRightEar.rotation.z = 0.85;
+
+          bearLeftEyelid.rotation.x = -0.92;
+          bearRightEyelid.rotation.x = -0.92;
+
+          bearLeftArm.rotation.x = -0.4;
+          bearRightArm.rotation.x = -0.35;
+
+          if (hunterRifle) {
+            hunterRifle.rotation.y = -0.15 + Math.sin(time * 16) * 0.015;
+            hunterRifle.rotation.x = Math.sin(time * 12) * 0.01;
+          }
+
+          // Sirens Strobe
+          const strobe = Math.sin(time * 14);
+          sirenRedLight.intensity = strobe > 0 ? 6.0 : 0;
+          sirenBlueLight.intensity = strobe <= 0 ? 6.0 : 0;
+
+        } else if (currentPhaseIndex === 3) {
+          // --- PHASE 4: FALLEN ON SNOW, DYING SIGH & SPIRIT TRANSCENDENCE ---
+          bearMasterGroup.position.set(0.1, -1.2, 0);
+          bearBodyGroup.rotation.x = THREE.MathUtils.lerp(bearBodyGroup.rotation.x, 0.75, 0.05);
+          bearBodyGroup.rotation.z = THREE.MathUtils.lerp(bearBodyGroup.rotation.z, 0.35, 0.05);
+          bearHeadGroup.rotation.x = 0.1;
+          bearHeadGroup.rotation.y = 0.25;
+
+          bearJaw.rotation.x = 0.14;
+          bearLeftEar.rotation.z = -0.6;
+          bearRightEar.rotation.z = 0.6;
+
+          bearLeftEyelid.rotation.x = THREE.MathUtils.lerp(bearLeftEyelid.rotation.x, 0.1, 0.04);
+          bearRightEyelid.rotation.x = THREE.MathUtils.lerp(bearRightEyelid.rotation.x, 0.1, 0.04);
+
+          bearLeftArm.rotation.x = 0.9;
+          bearRightArm.rotation.x = 0.8;
+
+          if (bloodDecalMesh && bloodDecalMesh.scale.x < 1.5) {
+            bloodDecalMesh.scale.x += 0.003;
+            bloodDecalMesh.scale.y += 0.003;
+          }
+        }
+
+        // Chest breathing rhythm
+        const breathFrequencies = [2.0, 3.2, 8.5, 0.5];
+        const breathDepths = [0.02, 0.03, 0.06, 0.005];
+        const scaleVal = 1 + Math.sin(time * breathFrequencies[currentPhaseIndex]) * breathDepths[currentPhaseIndex];
+        bearBodyGroup.scale.set(scaleVal, scaleVal, scaleVal);
+      }
+
+      // ANIMATE PARTICLES
+      if (leafParticles && leafParticles.visible) {
+        const p = leafParticles.geometry.attributes.position.array;
+        for (let i = 1; i < p.length; i += 3) {
+          p[i] -= 0.009;
+          if (p[i] < -1.6) p[i] = 5.0;
+        }
+        leafParticles.geometry.attributes.position.needsUpdate = true;
+      }
+      if (dustParticles && dustParticles.visible) {
+        const p = dustParticles.geometry.attributes.position.array;
+        for (let i = 0; i < p.length; i += 3) {
+          p[i] += 0.045;
+          if (p[i] > 5) p[i] = -5;
+        }
+        dustParticles.geometry.attributes.position.needsUpdate = true;
+      }
+      if (spiritParticles && spiritParticles.visible) {
+        const p = spiritParticles.geometry.attributes.position.array;
+        for (let i = 1; i < p.length; i += 3) {
+          p[i] += 0.02;
+          if (p[i] > 5.0) p[i] = -1.5;
+        }
+        spiritParticles.geometry.attributes.position.needsUpdate = true;
+        spiritParticles.rotation.y = time * 0.06;
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    /* ========================================================
+       3. SCROLLTRIGGER PINNED TIMELINE SETUP
+       ======================================================== */
+    const pinnedTrigger = ScrollTrigger.create({
+      id: "pinnedScrolly",
+      trigger: "#pinned-timeline",
+      start: "top top",
+      end: "+=3200",
+      pin: "#scrolly-container",
+      anticipatePin: 1,
+      scrub: 1.0,
+      onUpdate: (self) => {
+        const progress = self.progress;
+
+        const drawOffset = pathLength * (1 - progress);
+        dynamicPath.style.strokeDashoffset = drawOffset;
+
+        const currentLength = pathLength * Math.min(Math.max(progress, 0.001), 0.999);
+        const point = dynamicPath.getPointAtLength(currentLength);
+        if (point) {
+          movingBead.setAttribute('cx', point.x);
+          movingBead.setAttribute('cy', point.y);
+          movingBeadGlow.setAttribute('cx', point.x);
+          movingBeadGlow.setAttribute('cy', point.y);
+        }
+
+        const percent = Math.round(progress * 100);
+        progressBar.style.width = `${percent}%`;
+        progressPercentText.textContent = `${percent}%`;
+
+        let activeIdx = 0;
+        if (progress >= 0.82) activeIdx = 3;
+        else if (progress >= 0.52) activeIdx = 2;
+        else if (progress >= 0.22) activeIdx = 1;
+        else activeIdx = 0;
+
+        if (activeIdx !== currentPhaseIndex) {
+          setActivePhase(activeIdx);
+        }
+      }
+    });
+
+    /* ========================================================
+       4. CINEMATIC PHASE TRANSITION & 3D DIORAMA SHIFT
+       ======================================================== */
+    function setActivePhase(index) {
+      const prevPhase = currentPhaseIndex;
+      currentPhaseIndex = index;
+
+      phaseDisplay.textContent = ['第一階段：飢腹寒林', '第二階段：街巷驚恐', '第三階段：開槍射殺', '第四階段：血泊昇華'][index];
+
+      bearSceneTitle.textContent = phaseSceneTitles[index];
+      cameraAngleText.textContent = cameraAngleLabels[index];
+      bearHeartrate.textContent = phaseHeartrates[index];
+      bearEmotionText.textContent = phaseEmotions[index];
+      bearActionText.textContent = phaseActions[index];
+      bearExpressionText.textContent = phaseExpressions[index];
+
+      const dotColors = ['bg-emerald-400', 'bg-amber-400', 'bg-rose-500', 'bg-red-600'];
+      bearStatusDot.className = `w-2 h-2 rounded-full animate-pulse ${dotColors[index]}`;
+
+      bgPhases.forEach((bg, idx) => {
+        bg.style.opacity = idx === index ? '1' : '0';
+      });
+
+      cards.forEach((card, idx) => {
+        if (idx === index) {
+          card.classList.remove('hidden');
+          setTimeout(() => {
+            card.classList.remove('opacity-0');
+            card.classList.add('opacity-100');
+          }, 10);
+        } else {
+          card.classList.add('opacity-0');
+          card.classList.remove('opacity-100');
+          setTimeout(() => {
+            if (currentPhaseIndex !== idx) card.classList.add('hidden');
+          }, 400);
+        }
+      });
+
+      hudButtons.forEach((btn, idx) => {
+        if (idx === index) {
+          btn.className = "hud-btn px-3 sm:px-4 py-1.5 rounded-full text-xs font-serif font-medium transition-all text-emerald-300 bg-emerald-950/90 border border-emerald-500/40 shadow-[0_0_12px_rgba(16,185,129,0.3)]";
+        } else {
+          btn.className = "hud-btn px-3 sm:px-4 py-1.5 rounded-full text-xs font-serif font-medium transition-all text-stone-400 hover:text-stone-200";
+        }
+      });
+
+      // Update 3D Stage & Trigger Audio / Gunshot FX
+      update3DCameraAndDiorama(index, prevPhase);
+    }
+
+    function update3DCameraAndDiorama(index, prevIndex) {
+      if (!scene || !camera) return;
+
+      currentCameraPos.copy(cameraWaypoints[index].pos);
+      currentCameraLook.copy(cameraWaypoints[index].look);
+      currentCameraRoll = cameraWaypoints[index].roll;
+
+      if (index === 0) {
+        // --- PHASE 1: ANCIENT DEEP FOREST ---
+        forestEnvGroup.visible = true;
+        urbanEnvGroup.visible = false;
+        hunterEnvGroup.visible = false;
+        aftermathEnvGroup.visible = false;
+
+        leafParticles.visible = true;
+        dustParticles.visible = false;
+        spiritParticles.visible = false;
+
+        laserCrosshair.style.opacity = '0';
+        sirenRedLight.intensity = 0;
+        sirenBlueLight.intensity = 0;
+        divineSpotlight.intensity = 0;
+        urbanStreetLight.intensity = 0;
+        vendingMachineLight.intensity = 0;
+
+        gsap.to(forestRimLight.color, { r: 0.06, g: 0.72, b: 0.5, duration: 1.2 });
+        gsap.to(crescentMaterial.color, { r: 1.0, g: 1.0, b: 1.0, duration: 1 });
+        gsap.to(crescentMaterial.emissive, { r: 0.99, g: 0.98, b: 0.75, duration: 1 });
+        crescentMaterial.emissiveIntensity = 0.75;
+
+        playBearGrowlSound('growl');
+
+      } else if (index === 1) {
+        // --- PHASE 2: URBAN SATOYAMA PERSIMMON FORAGING & CIVILIAN TERROR ---
+        forestEnvGroup.visible = false;
+        urbanEnvGroup.visible = true;
+        hunterEnvGroup.visible = false;
+        aftermathEnvGroup.visible = false;
+
+        leafParticles.visible = false;
+        dustParticles.visible = true;
+        dustParticles.material.opacity = 0.75;
+        spiritParticles.visible = false;
+
+        laserCrosshair.style.opacity = '0';
+        sirenRedLight.intensity = 0;
+        sirenBlueLight.intensity = 0;
+        divineSpotlight.intensity = 0;
+        urbanStreetLight.intensity = 4.2;
+        vendingMachineLight.intensity = 3.5;
+
+        gsap.to(forestRimLight.color, { r: 0.96, g: 0.62, b: 0.04, duration: 1.2 });
+        gsap.to(crescentMaterial.emissive, { r: 0.96, g: 0.62, b: 0.04, duration: 1 });
+        crescentMaterial.emissiveIntensity = 0.85;
+
+        playCivilianScreamSound();
+
+      } else if (index === 2) {
+        // --- PHASE 3: SIEGE & RIFLE SHOOTING ---
+        forestEnvGroup.visible = false;
+        urbanEnvGroup.visible = false;
+        hunterEnvGroup.visible = true;
+        aftermathEnvGroup.visible = false;
+
+        leafParticles.visible = false;
+        dustParticles.visible = false;
+        spiritParticles.visible = false;
+
+        laserCrosshair.style.opacity = '1';
+        divineSpotlight.intensity = 0;
+        urbanStreetLight.intensity = 0;
+        vendingMachineLight.intensity = 0;
+
+        gsap.to(crescentMaterial.emissive, { r: 0.94, g: 0.25, b: 0.37, duration: 0.8 });
+        crescentMaterial.emissiveIntensity = 1.2;
+
+        playBearGrowlSound('roar');
+
+      } else if (index === 3) {
+        // --- PHASE 4: GUNSHOT FIRED, BLOOD DECAL & TRANSCENDENCE ---
+        forestEnvGroup.visible = false;
+        urbanEnvGroup.visible = false;
+        hunterEnvGroup.visible = false;
+        aftermathEnvGroup.visible = true;
+
+        leafParticles.visible = false;
+        dustParticles.visible = false;
+        spiritParticles.visible = true;
+        spiritParticles.material.opacity = 0.9;
+
+        laserCrosshair.style.opacity = '0';
+        sirenRedLight.intensity = 0;
+        sirenBlueLight.intensity = 0;
+
+        gsap.to(divineSpotlight, { intensity: 5.5, duration: 1.8 });
+        gsap.to(crescentMaterial.color, { r: 0.85, g: 0.05, b: 0.12, duration: 1.5 });
+        gsap.to(crescentMaterial.emissive, { r: 1.0, g: 0.08, b: 0.2, duration: 1.5 });
+        crescentMaterial.emissiveIntensity = 2.0;
+
+        // TRIGGER THE VIOLENT GUNSHOT EVENT IF COMING FROM PHASE 2 OR JUMP
+        if (prevIndex !== 3) {
+          triggerGunshotSequence();
+        }
+      }
+    }
+
+    /* ========================================================
+       5. GUNSHOT BLAST EVENT & SCREEN FLASH
+       ======================================================== */
+    function triggerGunshotSequence() {
+      // 1. Play synthesized gunshot audio
+      playGunshotSound();
+
+      // 2. Fullscreen flash overlay
+      flashOverlay.classList.remove('opacity-0');
+      flashOverlay.classList.add('screen-flash');
+      setTimeout(() => {
+        flashOverlay.classList.remove('screen-flash');
+        flashOverlay.classList.add('opacity-0');
+      }, 650);
+
+      // 3. 3D Muzzle Flash Starburst on Hunter Rifle
+      if (muzzleFlashMesh && muzzleFlashLight) {
+        muzzleFlashMesh.material.opacity = 1.0;
+        muzzleFlashLight.intensity = 15.0;
+        gsap.to(muzzleFlashMesh.material, { opacity: 0, duration: 0.35, ease: "power2.out" });
+        gsap.to(muzzleFlashLight, { intensity: 0, duration: 0.35, ease: "power2.out" });
+      }
+
+      // 4. Followed by wounded bear whimper / groan
+      setTimeout(() => {
+        playBearWoundGroan();
+      }, 350);
+    }
+
+    /* ========================================================
+       6. ADVANCED PROCEDURAL WEB AUDIO SYNTHESIS: 哀愁の月輪交響詩
+       ======================================================== */
+    let audioCtx = null;
+    let isAudioPlaying = false;
+    let masterGain = null;
+    let masterCompressor = null;
+    let reverbDelay = null;
+    let whiteNoise = null;
+    let bgmTimer = null;
+    let bgmStep = 0;
+
+    const audioToggleBtn = document.getElementById('audio-toggle-btn');
+    const audioText = document.getElementById('audio-text');
+    const audioDot = document.getElementById('audio-dot');
+    const audioPulse = document.getElementById('audio-pulse');
+
+    function initAudio() {
+      if (audioCtx) return;
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioContext();
+
+      // Master Warm Compressor / Limiter
+      masterCompressor = audioCtx.createDynamicsCompressor();
+      masterCompressor.threshold.setValueAtTime(-16, audioCtx.currentTime);
+      masterCompressor.knee.setValueAtTime(10, audioCtx.currentTime);
+      masterCompressor.ratio.setValueAtTime(3.5, audioCtx.currentTime);
+      masterCompressor.attack.setValueAtTime(0.005, audioCtx.currentTime);
+      masterCompressor.release.setValueAtTime(0.2, audioCtx.currentTime);
+      masterCompressor.connect(audioCtx.destination);
+
+      // Master Volume Gain
+      masterGain = audioCtx.createGain();
+      masterGain.gain.setValueAtTime(0.65, audioCtx.currentTime);
+      masterGain.connect(masterCompressor);
+
+      // Spatial Mountain Valley Reverb / Delay Network (深山空靈回音)
+      reverbDelay = audioCtx.createDelay(1.2);
+      reverbDelay.delayTime.setValueAtTime(0.48, audioCtx.currentTime);
+      const reverbFeedback = audioCtx.createGain();
+      reverbFeedback.gain.setValueAtTime(0.36, audioCtx.currentTime);
+      const reverbFilter = audioCtx.createBiquadFilter();
+      reverbFilter.type = 'lowpass';
+      reverbFilter.frequency.setValueAtTime(1350, audioCtx.currentTime);
+
+      reverbDelay.connect(reverbFilter);
+      reverbFilter.connect(reverbFeedback);
+      reverbFeedback.connect(reverbDelay);
+      reverbFilter.connect(masterGain);
+
+      // Ambient Winter Mountain Wind (寒林冷風紋理)
+      const bufferSize = audioCtx.sampleRate * 2.5;
+      const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const output = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        output[i] = Math.random() * 2 - 1;
+      }
+      whiteNoise = audioCtx.createBufferSource();
+      whiteNoise.buffer = noiseBuffer;
+      whiteNoise.loop = true;
+
+      const windFilter = audioCtx.createBiquadFilter();
+      windFilter.type = 'bandpass';
+      windFilter.frequency.setValueAtTime(420, audioCtx.currentTime);
+      windFilter.Q.setValueAtTime(1.8, audioCtx.currentTime);
+
+      const windGain = audioCtx.createGain();
+      windGain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+
+      whiteNoise.connect(windFilter);
+      windFilter.connect(windGain);
+      windGain.connect(masterGain);
+      whiteNoise.start();
+
+      isAudioPlaying = true;
+      if (audioText) audioText.textContent = "🎵 哀愁配樂：月輪之輓歌 (播放中)";
+      if (audioDot) audioDot.classList.replace('bg-stone-500', 'bg-emerald-400');
+      if (audioPulse) audioPulse.classList.remove('hidden');
+
+      // Start Procedural Melancholic Japanese Soundtrack
+      startMelancholyBGM();
+    }
+
+    function ensureAudioUnlocked() {
+      if (!audioCtx) {
+        initAudio();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      isAudioPlaying = true;
+      if (audioText && audioDot) {
+        audioText.textContent = "🎵 哀愁配樂：月輪之輓歌 (播放中)";
+        audioDot.classList.replace('bg-stone-500', 'bg-emerald-400');
+        if (audioPulse) audioPulse.classList.remove('hidden');
+      }
+    }
+
+    audioToggleBtn.addEventListener('click', () => {
+      if (!audioCtx) {
+        initAudio();
+        return;
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      isAudioPlaying = !isAudioPlaying;
+      if (isAudioPlaying) {
+        masterGain.gain.linearRampToValueAtTime(0.65, audioCtx.currentTime + 0.4);
+        audioText.textContent = "🎵 哀愁配樂：月輪之輓歌 (播放中)";
+        audioDot.classList.replace('bg-stone-500', 'bg-emerald-400');
+        audioPulse.classList.remove('hidden');
+      } else {
+        masterGain.gain.linearRampToValueAtTime(0.001, audioCtx.currentTime + 0.4);
+        audioText.textContent = "🔇 配樂已靜音 (點擊播放)";
+        audioDot.classList.replace('bg-emerald-400', 'bg-stone-500');
+        audioPulse.classList.add('hidden');
+      }
+    });
+
+    // Automatically unlock and start audio on first scroll or interaction
+    window.addEventListener('click', ensureAudioUnlocked);
+    window.addEventListener('touchstart', ensureAudioUnlocked);
+    window.addEventListener('wheel', ensureAudioUnlocked, { passive: true });
+    window.addEventListener('scroll', ensureAudioUnlocked, { passive: true });
+
+    /* --- PROCEDURAL JAPANESE MELANCHOLY SCORE ENGINE --- */
+    
+    // 1. Japanese Shakuhachi / Shinobue Flute (尺八・篠笛哀怨木管)
+    function playShakuhachiNote(freq, duration, velocity = 0.22) {
+      if (!audioCtx || !isAudioPlaying) return;
+      const now = audioCtx.currentTime;
+
+      const oscMain = audioCtx.createOscillator();
+      const oscSub = audioCtx.createOscillator();
+      const noteGain = audioCtx.createGain();
+
+      oscMain.type = 'sine';
+      oscSub.type = 'triangle';
+
+      // Authentic traditional Japanese upward portamento attack (glide into note)
+      oscMain.frequency.setValueAtTime(freq * 0.988, now);
+      oscMain.frequency.exponentialRampToValueAtTime(freq, now + 0.12);
+      oscSub.frequency.setValueAtTime(freq * 0.988, now);
+      oscSub.frequency.exponentialRampToValueAtTime(freq, now + 0.12);
+
+      // Natural Vibrato LFO (5.0Hz) swelling in after initial breath attack
+      const vibrato = audioCtx.createOscillator();
+      const vibratoGain = audioCtx.createGain();
+      vibrato.frequency.setValueAtTime(5.1, now);
+      vibratoGain.gain.setValueAtTime(0, now);
+      vibratoGain.gain.setValueAtTime(0, now + 0.35);
+      vibratoGain.gain.linearRampToValueAtTime(freq * 0.016, now + 1.2);
+
+      vibrato.connect(oscMain.frequency);
+      vibrato.connect(oscSub.frequency);
+      vibrato.start(now);
+      vibrato.stop(now + duration + 0.1);
+
+      // Flute Breath Air Noise Layer
+      const breathBuffer = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * 0.28), audioCtx.sampleRate);
+      const bData = breathBuffer.getChannelData(0);
+      for (let i = 0; i < bData.length; i++) bData[i] = (Math.random() * 2 - 1) * 0.2;
+      const breathSrc = audioCtx.createBufferSource();
+      breathSrc.buffer = breathBuffer;
+      const breathFilter = audioCtx.createBiquadFilter();
+      breathFilter.type = 'bandpass';
+      breathFilter.frequency.setValueAtTime(Math.min(freq * 2.5, 2600), now);
+      breathFilter.Q.setValueAtTime(3.2, now);
+      const breathGain = audioCtx.createGain();
+      breathGain.gain.setValueAtTime(0.001, now);
+      breathGain.gain.linearRampToValueAtTime(0.032, now + 0.06);
+      breathGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
+
+      breathSrc.connect(breathFilter);
+      breathFilter.connect(breathGain);
+      breathGain.connect(masterGain);
+      breathSrc.start(now);
+
+      // Main Tone Lowpass Shaping
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(1750, now);
+      filter.frequency.exponentialRampToValueAtTime(520, now + duration);
+
+      // Amplitude Envelope: Gentle swell, sustained mournful body, gentle release
+      noteGain.gain.setValueAtTime(0.0001, now);
+      noteGain.gain.linearRampToValueAtTime(velocity, now + 0.22);
+      noteGain.gain.setValueAtTime(velocity * 0.85, now + duration * 0.65);
+      noteGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      oscMain.connect(filter);
+      oscSub.connect(filter);
+      filter.connect(noteGain);
+      noteGain.connect(masterGain);
+      if (reverbDelay) noteGain.connect(reverbDelay); // Send to misty valley echo
+
+      oscMain.start(now);
+      oscSub.start(now);
+      oscMain.stop(now + duration);
+      oscSub.stop(now + duration);
+    }
+
+    // 2. Japanese Koto / Harp (日本箏・雨滴琶音)
+    function playKotoPluck(freq, velocity = 0.14) {
+      if (!audioCtx || !isAudioPlaying) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const kotoGain = audioCtx.createGain();
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(freq * 1.6, now);
+      filter.Q.setValueAtTime(2.0, now);
+
+      kotoGain.gain.setValueAtTime(velocity, now);
+      kotoGain.gain.exponentialRampToValueAtTime(0.0001, now + 2.5);
+
+      osc.connect(filter);
+      filter.connect(kotoGain);
+      kotoGain.connect(masterGain);
+      if (reverbDelay) kotoGain.connect(reverbDelay);
+
+      osc.start(now);
+      osc.stop(now + 2.5);
+    }
+
+    // 3. Deep Bowed Cello / String Harmony (悲愴大提琴與弦樂組)
+    function playCelloPad(rootFreq, duration = 5.6, velocity = 0.12) {
+      if (!audioCtx || !isAudioPlaying) return;
+      const now = audioCtx.currentTime;
+
+      // 3 Voices: Root, 5th, Minor 3rd for deep harmonic tragedy
+      const freqs = [rootFreq, rootFreq * 1.498, rootFreq * 1.189];
+
+      freqs.forEach((f, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const filter = audioCtx.createBiquadFilter();
+
+        osc.type = (idx === 0) ? 'sawtooth' : 'triangle';
+        osc.frequency.setValueAtTime(f, now);
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(idx === 0 ? 190 : 340, now);
+
+        const noteVol = velocity * (idx === 0 ? 1.0 : 0.65);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(noteVol, now + 1.2);
+        gain.gain.setValueAtTime(noteVol * 0.9, now + duration * 0.7);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(masterGain);
+        if (reverbDelay && idx > 0) gain.connect(reverbDelay);
+
+        osc.start(now);
+        osc.stop(now + duration);
+      });
+    }
+
+    // 4. The 16-Phrase 《月輪哀歌》 Orchestral Sequence (D Minor / Insen Mode)
+    const bgmScore = [
+      // Part 1: Ancient beech forest in peaceful dusk (深山古林・平靜的初幕)
+      { flute: 293.66, dur: 3.2, cello: 73.42, koto: [440.0, 587.33] }, // D4, Cello D2, Koto A4+D5
+      { flute: 349.23, dur: 2.4, cello: null, koto: null },             // F4
+      { flute: 440.00, dur: 3.0, cello: null, koto: [349.23, 440.0, 587.33] }, // A4
+      { flute: 392.00, dur: 2.2, cello: null, koto: null },             // G4
+
+      // Part 2: Beech crop failure & winter hunger (落葉凋零・飢腹寒風)
+      { flute: 349.23, dur: 2.4, cello: 58.27, koto: [293.66, 349.23, 466.16] }, // F4, Cello Bb1
+      { flute: 329.63, dur: 2.0, cello: null, koto: null },             // E4
+      { flute: 293.66, dur: 3.2, cello: null, koto: [220.0, 293.66] }, // D4
+      { flute: 261.63, dur: 2.2, cello: null, koto: null },             // C4
+
+      // Part 3: Lost among human city neon lights (迷入市街・霓虹與恐慌)
+      { flute: 233.08, dur: 2.4, cello: 49.00, koto: [392.0, 466.16, 587.33] }, // Bb3, Cello G1
+      { flute: 293.66, dur: 2.6, cello: null, koto: null },             // D4
+      { flute: 329.63, dur: 2.2, cello: 55.00, koto: [329.63, 392.0, 440.0] }, // E4, Cello A1
+      { flute: 349.23, dur: 2.0, cello: null, koto: null },             // F4
+
+      // Part 4: Gunshot aftermath & soul ascension (槍聲過後・靈魂昇華輓歌)
+      { flute: 329.63, dur: 2.2, cello: 73.42, koto: null },             // E4, Cello D2
+      { flute: 293.66, dur: 3.8, cello: null, koto: [587.33, 698.46, 880.0] }, // D4 (emotional vibrato)
+      { flute: 220.00, dur: 2.8, cello: null, koto: null },             // A3
+      { flute: 293.66, dur: 4.5, cello: null, koto: [293.66, 440.0, 587.33] }  // D4 (sustained peace)
+    ];
+
+    function startMelancholyBGM() {
+      if (bgmTimer) return;
+
+      function playStep() {
+        if (!isAudioPlaying || !audioCtx) return;
+        const phrase = bgmScore[bgmStep];
+
+        // Play Japanese Shakuhachi / Shinobue Flute
+        if (phrase.flute) {
+          playShakuhachiNote(phrase.flute, phrase.dur, 0.22);
+        }
+
+        // Play Mournful Cello Pad
+        if (phrase.cello) {
+          playCelloPad(phrase.cello, 5.8, 0.14);
+        }
+
+        // Play Gentle Koto Chimes
+        if (phrase.koto && Array.isArray(phrase.koto)) {
+          phrase.koto.forEach((kNote, kIdx) => {
+            setTimeout(() => {
+              if (isAudioPlaying && audioCtx) {
+                playKotoPluck(kNote, 0.13);
+              }
+            }, kIdx * 160);
+          });
+        }
+
+        bgmStep = (bgmStep + 1) % bgmScore.length;
+      }
+
+      // Initial phrase immediately
+      playStep();
+
+      // Loop phrases every 2.4 seconds
+      bgmTimer = setInterval(playStep, 2400);
+    }
+
+    /* --- PROCEDURAL SOUND EFFECT GENERATORS --- */
+
+    // 1. Bear Growl / Roar (FM Synthesis Animal Vocal Tract)
+    function playBearGrowlSound(type = 'growl') {
+      ensureAudioUnlocked();
+      if (!audioCtx || !isAudioPlaying) return;
+      const now = audioCtx.currentTime;
+
+      const carrier = audioCtx.createOscillator();
+      const modulator = audioCtx.createOscillator();
+      const modGain = audioCtx.createGain();
+      const growlGain = audioCtx.createGain();
+
+      carrier.type = 'sawtooth';
+      modulator.type = 'sawtooth';
+
+      if (type === 'roar') {
+        carrier.frequency.setValueAtTime(150, now);
+        carrier.frequency.linearRampToValueAtTime(210, now + 0.35);
+        carrier.frequency.exponentialRampToValueAtTime(65, now + 1.4);
+        modulator.frequency.setValueAtTime(45, now);
+        modGain.gain.setValueAtTime(130, now);
+      } else {
+        carrier.frequency.setValueAtTime(75, now);
+        carrier.frequency.linearRampToValueAtTime(95, now + 0.4);
+        carrier.frequency.exponentialRampToValueAtTime(45, now + 1.3);
+        modulator.frequency.setValueAtTime(28, now);
+        modGain.gain.setValueAtTime(90, now);
+      }
+
+      const throatFilter = audioCtx.createBiquadFilter();
+      throatFilter.type = 'bandpass';
+      throatFilter.frequency.setValueAtTime(type === 'roar' ? 620 : 360, now);
+      throatFilter.Q.setValueAtTime(3.2, now);
+
+      growlGain.gain.setValueAtTime(0.01, now);
+      growlGain.gain.linearRampToValueAtTime(0.45, now + 0.15);
+      growlGain.gain.exponentialRampToValueAtTime(0.001, now + 1.4);
+
+      modulator.connect(modGain);
+      modGain.connect(carrier.frequency);
+      carrier.connect(throatFilter);
+      throatFilter.connect(growlGain);
+      growlGain.connect(masterGain);
+
+      modulator.start(now);
+      carrier.start(now);
+      modulator.stop(now + 1.5);
+      carrier.stop(now + 1.5);
+    }
+
+    // 2. High-Caliber Hunting Shotgun Blast (爆裂槍聲)
+    function playGunshotSound() {
+      ensureAudioUnlocked();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+
+      // Noise Transient Blast
+      const bufferSize = audioCtx.sampleRate * 1.6;
+      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.08));
+      }
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(3000, now);
+      filter.frequency.exponentialRampToValueAtTime(120, now + 0.9);
+
+      // Low-frequency Body Thump
+      const osc = audioCtx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(190, now);
+      osc.frequency.exponentialRampToValueAtTime(25, now + 0.4);
+
+      const oscGain = audioCtx.createGain();
+      oscGain.gain.setValueAtTime(1.2, now);
+      oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+
+      const noiseGain = audioCtx.createGain();
+      noiseGain.gain.setValueAtTime(1.5, now);
+      noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 1.4);
+
+      noise.connect(filter);
+      filter.connect(noiseGain);
+      noiseGain.connect(masterGain);
+
+      osc.connect(oscGain);
+      oscGain.connect(masterGain);
+
+      noise.start(now);
+      osc.start(now);
+      osc.stop(now + 0.5);
+    }
+
+    // 3. Wounded Bear Whimper / Death Groan
+    function playBearWoundGroan() {
+      ensureAudioUnlocked();
+      if (!audioCtx || !isAudioPlaying) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(110, now);
+      osc.frequency.exponentialRampToValueAtTime(45, now + 1.8);
+
+      gain.gain.setValueAtTime(0.01, now);
+      gain.gain.linearRampToValueAtTime(0.25, now + 0.2);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.9);
+
+      osc.connect(gain);
+      gain.connect(masterGain);
+      osc.start(now);
+      osc.stop(now + 1.9);
+    }
+
+    // 4. Terrified Human Civilian Scream & Horn
+    function playCivilianScreamSound() {
+      ensureAudioUnlocked();
+      if (!audioCtx || !isAudioPlaying) return;
+      const now = audioCtx.currentTime;
+
+      // Distant car horn blare
+      const horn = audioCtx.createOscillator();
+      const hornGain = audioCtx.createGain();
+      horn.type = 'sawtooth';
+      horn.frequency.setValueAtTime(320, now);
+      hornGain.gain.setValueAtTime(0.08, now);
+      hornGain.gain.exponentialRampToValueAtTime(0.001, now + 0.8);
+      horn.connect(hornGain);
+      hornGain.connect(masterGain);
+      horn.start(now);
+      horn.stop(now + 0.8);
+    }
+
+    /* ========================================================
+       7. INTERACTIVE JUMPS (SVG Nodes & HUD Click)
+       ======================================================== */
+    function jumpToPhase(index) {
+      if (index < 0 || index >= phaseCheckpoints.length) return;
+      const targetProgress = phaseCheckpoints[index];
+      const st = ScrollTrigger.getById("pinnedScrolly");
+      if (!st) return;
+
+      const targetScrollY = st.start + targetProgress * (st.end - st.start);
+      gsap.to(window, {
+        scrollTo: targetScrollY,
+        duration: 1.2,
+        ease: "power2.inOut"
+      });
+    }
+
+    function stepPhase(delta) {
+      let nextPhase = currentPhaseIndex + delta;
+      if (nextPhase < 0) nextPhase = 0;
+      if (nextPhase > 3) nextPhase = 3;
+      jumpToPhase(nextPhase);
+    }
+
+    /* ========================================================
+       8. HERO PARTICLES CANVAS
+       ======================================================== */
+    const canvas = document.getElementById('spore-canvas');
+    if (canvas) {
+      const ctx = canvas.getContext('2d');
+      let width = canvas.width = window.innerWidth;
+      let height = canvas.height = window.innerHeight;
+
+      window.addEventListener('resize', () => {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+      });
+
+      const spores = [];
+      for (let i = 0; i < 45; i++) {
+        spores.push({
+          x: Math.random() * width,
+          y: Math.random() * height,
+          radius: Math.random() * 2 + 0.8,
+          alpha: Math.random() * 0.7 + 0.2,
+          speedX: (Math.random() - 0.5) * 0.4,
+          speedY: -Math.random() * 0.5 - 0.2
+        });
+      }
+
+      function animateSpores() {
+        ctx.clearRect(0, 0, width, height);
+        spores.forEach(s => {
+          s.x += s.speedX;
+          s.y += s.speedY;
+          if (s.y < 0) { s.y = height + 10; s.x = Math.random() * width; }
+          if (s.x < 0) s.x = width;
+          if (s.x > width) s.x = 0;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(167, 243, 208, ${s.alpha})`;
+          ctx.fill();
+        });
+        requestAnimationFrame(animateSpores);
+      }
+      animateSpores();
+    }
+
+    // Initialize 3D Engine on Window Load
+    window.addEventListener('DOMContentLoaded', () => {
+      initThreeDiorama();
+      animateThreeDiorama();
+    });
+  </script>
+</body>
+</html>

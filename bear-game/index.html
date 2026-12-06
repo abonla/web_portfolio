@@ -40,9 +40,25 @@
         transform-box: fill-box;
         transform-origin: center;
       }
+      @keyframes card-flip-in {
+        0% { transform: perspective(600px) rotateY(180deg) scale(0.7); opacity: 0; }
+        60% { transform: perspective(600px) rotateY(-12deg) scale(1.08); opacity: 1; }
+        100% { transform: perspective(600px) rotateY(0deg) scale(1); opacity: 1; }
+      }
+      .animate-card-flip {
+        animation: card-flip-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      @keyframes treasure-pop {
+        0% { transform: scale(0.4) translateY(20px); opacity: 0; }
+        65% { transform: scale(1.1) translateY(-4px); opacity: 1; }
+        100% { transform: scale(1) translateY(0); opacity: 1; }
+      }
+      .animate-treasure-pop {
+        animation: treasure-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+      }
     </style>
-    <script type="module" crossorigin src="./assets/index-87AiqD9n.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BXMO8PcH.css">
+    <script type="module" crossorigin src="./assets/index-BBecRXCH.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BQI_W6cF.css">
   </head>
   <body>
     <div id="root"></div>
