@@ -25,7 +25,7 @@ export const getDistance = (a: HexCoordinate, b: HexCoordinate) => {
   return (Math.abs(a.q - b.q) + Math.abs(a.q + a.r - b.q - b.r) + Math.abs(a.r - b.r)) / 2;
 };
 
-export const generateDeck = (): Card[] => {
+export const generateDeck = (includeJoker: boolean = true): Card[] => {
   const suits = ['HEARTS', 'DIAMONDS', 'CLUBS', 'SPADES'] as const;
   const ranks = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
   const deck: Card[] = [];
@@ -48,9 +48,10 @@ export const generateDeck = (): Card[] => {
     });
   });
 
-  // Add Jokers
-  deck.push({ suit: 'JOKER', rank: 'Joker', value: 0, type: CardType.JOKER });
-  deck.push({ suit: 'JOKER', rank: 'Joker', value: 0, type: CardType.JOKER });
+  // Only ONE Treasure Map (Joker) in the entire game
+  if (includeJoker) {
+    deck.push({ suit: 'JOKER', rank: 'Joker', value: 0, type: CardType.JOKER });
+  }
 
   // Shuffle
   return deck.sort(() => Math.random() - 0.5);

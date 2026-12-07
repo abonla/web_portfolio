@@ -14,7 +14,7 @@ import HexBoard3D from './components/HexBoard3D';
 import { CharacterAvatar, BearAvatar } from './components/Avatars';
 import { CardRevealOverlay } from './components/CardRevealOverlay';
 import { 
-  Swords, Shield, Footprints, Skull, Apple, Scroll, Play, RefreshCw, Trophy, AlertTriangle, Heart, Crown, Tent, ScrollText, Volume2, VolumeX, Coins, BookOpen, User, Flame, Sparkles, Layers
+  Swords, Shield, Footprints, Skull, Apple, Scroll, Play, RefreshCw, Trophy, AlertTriangle, Heart, Crown, Tent, ScrollText, Volume2, VolumeX, Coins, BookOpen, User, Flame, Sparkles, Layers, ArrowLeft, ExternalLink, Bot
 } from 'lucide-react';
 
 // --- Sound Synthesizer (Web Audio API) ---
@@ -113,6 +113,7 @@ class SoundSynth {
   playDamage() { this.playTone(100, 'square', 0.1, 0.2); }
   playDeath() { this.playTone(150, 'sawtooth', 0.3, 0.2); setTimeout(() => this.playTone(100, 'sawtooth', 0.4, 0.2), 200); }
   playWin() { const notes = [523.25, 659.25, 783.99, 1046.50]; notes.forEach((f, i) => setTimeout(() => this.playTone(f, 'triangle', 0.4, 0.1), i * 150)); }
+  playBell() { const notes = [880, 1174.66, 880, 1174.66, 1318.51]; notes.forEach((f, i) => setTimeout(() => this.playTone(f, 'sine', 0.45, 0.14), i * 240)); }
   playLoot() { this.playTone(1500, 'sine', 0.1, 0.1); setTimeout(() => this.playTone(2000, 'sine', 0.1, 0.1), 100); }
   playHeal() { this.playTone(440, 'sine', 0.3, 0.05); setTimeout(() => this.playTone(554, 'sine', 0.3, 0.05), 150); setTimeout(() => this.playTone(659, 'sine', 0.6, 0.05), 300); }
   playExplosion() { this.playNoise(0.4, 'brown'); this.playTone(100, 'sawtooth', 0.3, 0.3, false); }
@@ -201,9 +202,11 @@ export default function App() {
     turnCount: 1,
   });
 
+  const isEmbed = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('embed') === '1';
+  const isPreview = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('preview') === '1';
   const [reachableHexes, setReachableHexes] = useState<HexCoordinate[]>([]);
   const [visualEffects, setVisualEffects] = useState<VisualEffect[]>([]);
-  const [soundEnabled, setSoundEnabled] = useState(true); 
+  const [soundEnabled, setSoundEnabled] = useState(!isEmbed); 
   const [showRules, setShowRules] = useState(false);
   const [lastDrawnCard, setLastDrawnCard] = useState<{ card: Card; bonus: number } | null>(null);
   const [cardReveal, setCardReveal] = useState<{
@@ -214,6 +217,8 @@ export default function App() {
     isBot: boolean;
   } | null>(null);
   const [combatBanner, setCombatBanner] = useState<string | null>(null);
+  const [bellVictory, setBellVictory] = useState<{ ringerId: string; ringerName: string; winnerId: string } | null>(null);
+  const [autoPlay, setAutoPlay] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const audioInitialized = useRef(false);
 
@@ -222,6 +227,7 @@ export default function App() {
   const [selectedHeroes, setSelectedHeroes] = useState<string[]>(['p1']);
 
   useEffect(() => {
+    if (isEmbed) return;
     const handleInteraction = () => {
         if (!audioInitialized.current) {
             sfx.init();
@@ -233,7 +239,7 @@ export default function App() {
     };
     window.addEventListener('click', handleInteraction);
     return () => window.removeEventListener('click', handleInteraction);
-  }, []);
+  }, [isEmbed]);
 
   useEffect(() => {
     sfx.enabled = soundEnabled;
@@ -283,7 +289,7 @@ export default function App() {
 
   // Auto-end human turn in ACTION phase when no combat/bridge actions are available
   useEffect(() => {
-    if (gameState.gameStatus !== 'PLAYING' || gameState.turnPhase !== 'ACTION' || cardReveal) return;
+    if (gameState.gameStatus !== 'PLAYING' || gameState.turnPhase !== 'ACTION' || cardReveal || bellVictory || autoPlay) return;
     const activePlayer = gameState.players[gameState.currentPlayerIndex];
     if (!activePlayer || activePlayer.isBot || activePlayer.isDead) return;
 
@@ -293,13 +299,13 @@ export default function App() {
       }, 450);
       return () => clearTimeout(timer);
     }
-  }, [gameState.turnPhase, gameState.currentPlayerIndex, gameState.gameStatus, gameState.players, gameState.bears, gameState.brokenBridges, cardReveal]);
+  }, [gameState.turnPhase, gameState.currentPlayerIndex, gameState.gameStatus, gameState.players, gameState.bears, gameState.brokenBridges, cardReveal, bellVictory, autoPlay]);
 
-  // Bot Logic
+  // Bot & Auto-Play Logic
   useEffect(() => {
-    if (gameState.gameStatus !== 'PLAYING') return;
+    if (gameState.gameStatus !== 'PLAYING' || bellVictory) return;
     const currentPlayer = gameState.players[gameState.currentPlayerIndex];
-    if (!currentPlayer || !currentPlayer.isBot || currentPlayer.isDead) return;
+    if (!currentPlayer || (!currentPlayer.isBot && !autoPlay) || currentPlayer.isDead) return;
 
     if (gameState.turnPhase === 'DRAW') {
       const timer = setTimeout(() => {
@@ -345,11 +351,38 @@ export default function App() {
             (h) => MAP_DATA.get(coordToString(h)) !== TerrainType.SHELTER
           );
 
+          const hasAttackCard = currentPlayer.inventory.some(
+            (c) => c.type === CardType.ACE || c.type === CardType.FACE
+          );
+          const mapHolders = hasAttackCard
+            ? gameState.players.filter(
+                (p) =>
+                  !p.isDead &&
+                  p.id !== currentPlayer.id &&
+                  (p.hasTreasureMap || p.hasClaimedTreasure)
+              )
+            : [];
+          let huntHex: HexCoordinate | undefined;
+          if (mapHolders.length > 0 && nonShelterHexes.length > 0) {
+            let bestDist = Infinity;
+            nonShelterHexes.forEach((h) => {
+              mapHolders.forEach((targetP) => {
+                const d = getDistance(h, targetP.position);
+                if (d < bestDist) {
+                  bestDist = d;
+                  huntHex = h;
+                }
+              });
+            });
+          }
+
           let chosenMove: HexCoordinate;
           if (wantsToWin && shelterHex) {
             chosenMove = shelterHex;
           } else if (treasureHex) {
             chosenMove = treasureHex;
+          } else if (huntHex) {
+            chosenMove = huntHex;
           } else if (orchardHexes.length > 0) {
             chosenMove = orchardHexes[Math.floor(Math.random() * orchardHexes.length)];
           } else if (nonShelterHexes.length > 0) {
@@ -364,11 +397,28 @@ export default function App() {
     } else if (gameState.turnPhase === 'ACTION') {
       if (cardReveal) return;
       const timer = setTimeout(() => {
-        endTurn();
+        const hasAce = currentPlayer.inventory.some((c) => c.type === CardType.ACE);
+        const hasFace = currentPlayer.inventory.some((c) => c.type === CardType.FACE);
+        const adjMapTarget =
+          hasAce || hasFace
+            ? gameState.players.find(
+                (p) =>
+                  !p.isDead &&
+                  p.id !== currentPlayer.id &&
+                  (p.hasTreasureMap || p.hasClaimedTreasure) &&
+                  getDistance(p.position, currentPlayer.position) < 2
+              )
+            : undefined;
+
+        if (adjMapTarget) {
+          attackEntity(adjMapTarget, hasAce ? CardType.ACE : CardType.FACE);
+        } else {
+          endTurn();
+        }
       }, 850);
       return () => clearTimeout(timer);
     }
-  }, [gameState.turnPhase, gameState.currentPlayerIndex, reachableHexes, gameState.gameStatus, cardReveal]);
+  }, [gameState.turnPhase, gameState.currentPlayerIndex, reachableHexes, gameState.gameStatus, gameState.players, cardReveal, autoPlay, bellVictory]);
 
 
   const startGame = (totalPlayers: number, humanCount: number, heroIds?: string[]) => {
@@ -385,6 +435,8 @@ export default function App() {
 
       setLastDrawnCard(null);
       setCardReveal(null);
+      setBellVictory(null);
+      setAutoPlay(humanCount === 0);
       setGameState({
           gameStatus: 'PLAYING',
           players: players,
@@ -436,6 +488,8 @@ export default function App() {
     setVisualEffects([]);
     setLastDrawnCard(null);
     setCardReveal(null);
+    setBellVictory(null);
+    setAutoPlay(false);
   };
 
   const drawTurnCard = () => {
@@ -468,7 +522,7 @@ export default function App() {
         card,
         isOrchardChoice: false,
         orchardBonus: 0,
-        isBot: !!activePlayer.isBot,
+        isBot: !!activePlayer.isBot || autoPlay,
       });
       addLog(msg);
       setGameState(prev => ({ ...prev, players: updatedPlayers, moveSteps: 0, turnPhase: 'ACTION' }));
@@ -487,7 +541,7 @@ export default function App() {
         card,
         isOrchardChoice: false,
         orchardBonus: 0,
-        isBot: !!activePlayer.isBot,
+        isBot: !!activePlayer.isBot || autoPlay,
       });
       addLog(msg);
       setGameState(prev => ({ ...prev, players: updatedPlayers, moveSteps: 0, turnPhase: 'ACTION' }));
@@ -506,7 +560,7 @@ export default function App() {
         card,
         isOrchardChoice: false,
         orchardBonus: 0,
-        isBot: !!activePlayer.isBot,
+        isBot: !!activePlayer.isBot || autoPlay,
       });
       addLog(msg);
       setGameState(prev => ({ ...prev, players: updatedPlayers, moveSteps: 0, turnPhase: 'ACTION' }));
@@ -524,7 +578,7 @@ export default function App() {
         card,
         isOrchardChoice: true,
         orchardBonus: bonus,
-        isBot: !!activePlayer.isBot,
+        isBot: !!activePlayer.isBot || autoPlay,
       });
       setGameState(prev => ({ ...prev, moveSteps: card.value, turnPhase: 'ORCHARD_CHOICE' }));
       return;
@@ -536,7 +590,7 @@ export default function App() {
       card,
       isOrchardChoice: false,
       orchardBonus: 0,
-      isBot: !!activePlayer.isBot,
+      isBot: !!activePlayer.isBot || autoPlay,
     });
 
     if (moves.length === 0) {
@@ -720,6 +774,17 @@ export default function App() {
     let nextPhase: GameState['turnPhase'] = 'ACTION';
     
     // Terrain Interaction Logic
+    if (areHexesEqual(hex, BEAR_SPAWN_POINT)) {
+      if (playerUpdate.hp < playerUpdate.maxHp) {
+        playerUpdate.hp = playerUpdate.maxHp;
+        logMsg += ` 在骷髏頭山聖泉恢復了全部體力！`;
+        sfx.playHeal();
+        triggerVisualEffect(hex, 'HEAL');
+      } else {
+        logMsg += ` 探索了骷髏頭山（此處可恢復體力）。`;
+      }
+    }
+
     if (terrain === TerrainType.ORCHARD) {
       logMsg += ` 進入了豐收果園（下回合抽到數字牌可選擇摘果子或移動）。`;
     } else if (terrain === TerrainType.TREASURE) {
@@ -740,12 +805,33 @@ export default function App() {
          sfx.playError();
        }
     } else if (terrain === TerrainType.SHELTER) {
-       logMsg += ` 抵達了高塔並搖響了警鐘！`;
-       sfx.playWin();
+       logMsg += ` 登上鐘樓並用力搖響大鐘，警告村民「熊來了！」`;
+       addLog(logMsg);
+       sfx.playBell();
+       triggerVisualEffect(hex, 'GOLD');
+
        const winPlayers = [...gameState.players];
        winPlayers[gameState.currentPlayerIndex] = playerUpdate;
-       checkWinCondition(winPlayers);
-       setGameState(prev => ({ ...prev, players: winPlayers }));
+       const treasureHolder = winPlayers.find(p => p.hasClaimedTreasure);
+       const computedWinner = treasureHolder || [...winPlayers].sort((a, b) => b.apples - a.apples)[0];
+
+       setReachableHexes([]);
+       setBellVictory({
+         ringerId: playerUpdate.id,
+         ringerName: playerUpdate.name,
+         winnerId: computedWinner.id,
+       });
+       setGameState(prev => ({ ...prev, players: winPlayers, loot: lootUpdates, turnPhase: 'ACTION' }));
+
+       setTimeout(() => sfx.playBell(), 1400);
+       setTimeout(() => triggerVisualEffect(hex, 'GOLD'), 900);
+       setTimeout(() => triggerVisualEffect(hex, 'GOLD'), 1800);
+       setTimeout(() => triggerVisualEffect(hex, 'GOLD'), 2800);
+       setTimeout(() => triggerVisualEffect(hex, 'GOLD'), 3800);
+       setTimeout(() => {
+         setBellVictory(null);
+         checkWinCondition(winPlayers);
+       }, 5200);
        return;
     } else if (terrain === TerrainType.START) {
        if (playerUpdate.hp < playerUpdate.maxHp) {
@@ -774,9 +860,20 @@ export default function App() {
   const drawCard = (): Card => {
     const newDeck = [...deck];
     if (newDeck.length === 0) {
-      const reshuffled = generateDeck();
-      setDeck(reshuffled); 
-      return reshuffled[0];
+      const mapAlreadyExists =
+        gameState.players.some(
+          (p) =>
+            p.hasTreasureMap ||
+            p.hasClaimedTreasure ||
+            p.inventory.some((c) => c.type === CardType.JOKER)
+        ) ||
+        gameState.loot.some(
+          (l) => l.hasTreasure || l.cards.some((c) => c.type === CardType.JOKER)
+        );
+      const reshuffled = generateDeck(!mapAlreadyExists);
+      const drawn = reshuffled.pop()!;
+      setDeck(reshuffled);
+      return drawn;
     }
     const card = newDeck.pop()!;
     setDeck(newDeck);
@@ -930,13 +1027,14 @@ export default function App() {
         let targetPos: HexCoordinate | null = null;
 
         if (bear.id === 'b2') { 
-          // 寶藏守護熊：看守左側懸崖寶藏，遇到附近或持藏寶圖的入侵者立刻追擊
+          // 寶藏守護熊：看守左側懸崖寶藏，並追擊所有持有藏寶圖／皇家寶藏或靠近寶藏的玩家
           const intruders = currentState.players.filter(
             (p) =>
               !p.isDead &&
-              (getDistance(p.position, { q: -4, r: 0 }) <= 3 ||
-                getDistance(bear.position, p.position) <= 2 ||
-                (p.hasTreasureMap && p.position.q <= -2))
+              (p.hasTreasureMap ||
+                p.hasClaimedTreasure ||
+                getDistance(p.position, { q: -4, r: 0 }) <= 3 ||
+                getDistance(bear.position, p.position) <= 2)
           );
           if (intruders.length > 0) {
             let minDist = Infinity;
@@ -951,13 +1049,17 @@ export default function App() {
             targetPos = { q: -4, r: 0 };
           }
         } else {
-          // 大壞熊：前往果園覓食，途中遇到人（距離 <= 2）立即追擊攻擊
+          // 大壞熊：遇到近距離玩家或發現藏寶圖／皇家寶藏持有者時主動追擊，否則前往果園覓食
+          const mapTargets = currentState.players.filter(
+            (p) => !p.isDead && (p.hasTreasureMap || p.hasClaimedTreasure)
+          );
           const nearbyPlayers = currentState.players.filter(
             (p) => !p.isDead && getDistance(bear.position, p.position) <= 2
           );
-          if (nearbyPlayers.length > 0) {
+          const chaseList = nearbyPlayers.length > 0 ? nearbyPlayers : mapTargets;
+          if (chaseList.length > 0) {
             let minDist = Infinity;
-            nearbyPlayers.forEach((p) => {
+            chaseList.forEach((p) => {
               const d = getDistance(bear.position, p.position);
               if (d < minDist) {
                 minDist = d;
@@ -1067,6 +1169,7 @@ export default function App() {
 
       setLastDrawnCard(null);
       setCardReveal(null);
+      setBellVictory(null);
       return {
         ...currentState,
         bears: updatedBears,
@@ -1308,7 +1411,7 @@ export default function App() {
                   <div>
                       <h3 className="text-sky-400 font-bold mb-1">三、遊戲流程與戰鬥</h3>
                       <ul className="list-disc pl-5 space-y-1">
-                          <li><strong>抽牌與移動：</strong>抽到<strong>數字牌 (2–10)</strong> 即代表本回合可移動的步數（茂密森林消耗 2 點行動力，但提供 40% 閃避野熊機率）。</li>
+                          <li><strong>抽牌與移動：</strong>抽到<strong>數字牌 (2–10)</strong> 即代表本回合可移動的步數（茂密森林消耗 2 點行動力，但提供 40% 閃避野熊機率；停留<strong>營地</strong>或抵達<strong>骷髏頭山</strong>皆可恢復全部體力）。</li>
                           <li><strong>果園抉擇：</strong>若在<strong>果園</strong>抽到數字牌，可自由選擇<strong>「摘果子」</strong>（獲得數字 +2 顆蘋果）或<strong>「移動」</strong>（依數字步數移動）。</li>
                           <li><strong>獲得寶物：</strong>抽到 <strong>ACE（武器・魔法劍）</strong> 可一刀斃命野獸或將對手擊回營地；抽到 <strong>人頭牌 J/Q/K（鎧甲・騎士護甲）</strong> 可抵禦一次攻擊、造成 1 點傷害或燒毀相鄰木橋；抽到 <strong>鬼牌（藏寶圖）</strong> 可開啟左側寶箱！</li>
                           <li><strong>死亡重生：</strong>玩家若被其他玩家殺死，身上所有物品（蘋果、裝備與寶藏）皆歸兇手所有；若被野熊擊倒則掉落於原地。玩家於營地重生，野熊死亡後會從森林巢穴重新出發。</li>
@@ -1322,7 +1425,7 @@ export default function App() {
                       </div>
                       <div className="p-3 rounded-xl bg-purple-950/30 border border-purple-700/40">
                           <h4 className="text-purple-300 font-bold mb-1">五、額外事件（尋寶）</h4>
-                          <p className="text-xs md:text-sm">抽到<strong>鬼牌（藏寶圖）</strong>後左側懸崖才會顯現寶藏箱，且只有持有鬼牌者可打開奪取皇家寶藏！</p>
+                          <p className="text-xs md:text-sm">全場僅有一張<strong>鬼牌（藏寶圖）</strong>！抽到後左側懸崖才會顯現寶藏箱，且只有持有鬼牌者可打開；持有藏寶圖或寶藏者將成為所有對手與野熊追擊的目標！</p>
                       </div>
                   </div>
               </div>
@@ -1344,9 +1447,10 @@ export default function App() {
         { label: '3人同樂', total: 3, humans: 3 },
         { label: '4人混戰', total: 4, humans: 4 },
         { label: '5人大亂鬥', total: 5, humans: 5 },
+        { label: '全自動觀戰 (3電腦)', total: 3, humans: 0 },
       ];
       const toggleHeroSelect = (id: string) => {
-        if (setupMode.humans === 1) {
+        if (setupMode.humans <= 1) {
           setSelectedHeroes([id]);
           return;
         }
@@ -1392,8 +1496,29 @@ export default function App() {
                 />
               </div>
             </div>
-            <div className="fixed inset-0 bg-[radial-gradient(circle_at_center,rgba(15,23,42,0.25)_0%,rgba(9,13,22,0.72)_100%)] z-0 pointer-events-none" />
-            <div className="bg-stone-950/85 backdrop-blur-xl p-7 md:p-9 rounded-2xl border border-amber-600/50 shadow-[0_0_80px_rgba(0,0,0,0.85)] max-w-3xl w-full text-center relative z-10">
+            {!isPreview && (
+              <>
+                <div className="fixed inset-0 bg-[radial-gradient(circle_at_center,rgba(15,23,42,0.25)_0%,rgba(9,13,22,0.72)_100%)] z-0 pointer-events-none" />
+                <div className="bg-stone-950/85 backdrop-blur-xl p-7 md:p-9 rounded-2xl border border-amber-600/50 shadow-[0_0_80px_rgba(0,0,0,0.85)] max-w-3xl w-full text-center relative z-10">
+                 <div className="flex justify-between items-center mb-2">
+                   {!isEmbed ? (
+                     <a
+                       href="../index.html#three"
+                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-stone-900/90 hover:bg-stone-800 border border-amber-600/40 text-amber-200 text-xs font-bold transition-all"
+                     >
+                       <ArrowLeft size={14} /> 返回作品集
+                     </a>
+                   ) : (
+                     <a
+                       href="index.html?from=portfolio"
+                       target="_top"
+                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 text-xs font-bold transition-all"
+                     >
+                       <ExternalLink size={14} /> 全螢幕遊玩
+                     </a>
+                   )}
+                   <span className="text-[11px] text-stone-400">3D 生存對戰桌遊</span>
+                 </div>
                  <div className="inline-flex p-3.5 rounded-2xl bg-gradient-to-br from-amber-500/20 to-emerald-900/30 border border-amber-500/40 mb-3 shadow-[0_0_25px_rgba(245,158,11,0.2)]">
                     <Crown size={40} className="text-amber-400 drop-shadow-[0_0_12px_rgba(251,191,36,0.7)]" />
                  </div>
@@ -1441,7 +1566,7 @@ export default function App() {
                  {/* Step 2: Character Selection */}
                  <div className="mb-6">
                     <div className="text-xs font-bold text-amber-300/90 tracking-widest uppercase mb-2">
-                      2. 選擇角色 ({setupMode.humans === 1 ? '點選你想扮演的英雄' : `依序點選 ${setupMode.humans} 位玩家角色`})
+                      2. 選擇角色 ({setupMode.humans === 0 ? '全自動模式將由電腦接管所有角色' : setupMode.humans === 1 ? '點選你想扮演的英雄' : `依序點選 ${setupMode.humans} 位玩家角色`})
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
                       {heroPreview.map((h) => {
@@ -1485,6 +1610,8 @@ export default function App() {
                     <Play size={20} fill="currentColor" /> 開始冒險
                  </button>
             </div>
+              </>
+            )}
         </div>
       );
   }
@@ -1528,6 +1655,35 @@ export default function App() {
         </div>
         
         <div className="flex gap-2.5 items-center">
+             {!isEmbed ? (
+               <a
+                 href="../index.html#three"
+                 className="px-3 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 border border-amber-600/40 text-amber-200 text-xs font-bold flex items-center gap-1.5 transition-all"
+                 title="返回作品集網站 3D 區"
+               >
+                 <ArrowLeft size={15} /> 返回作品集
+               </a>
+             ) : (
+               <a
+                 href="index.html?from=portfolio"
+                 target="_top"
+                 className="px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 text-xs font-bold flex items-center gap-1.5 transition-all"
+                 title="以全螢幕開啟遊戲"
+               >
+                 <ExternalLink size={15} /> 全螢幕
+               </a>
+             )}
+             <button
+               onClick={() => setAutoPlay((prev) => !prev)}
+               className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-all ${
+                 autoPlay
+                   ? 'bg-emerald-600/90 border-emerald-400 text-white shadow-[0_0_15px_rgba(16,185,129,0.4)]'
+                   : 'bg-stone-900 hover:bg-stone-800 border-stone-700 text-stone-300'
+               }`}
+               title="切換全自動 AI 代打"
+             >
+               <Bot size={15} /> {autoPlay ? '自動遊戲：開' : '自動遊戲'}
+             </button>
              <button onClick={() => setShowRules(true)} className="px-3 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 border border-stone-700 text-amber-200 text-xs font-bold flex items-center gap-1.5 transition-all" title="遊戲說明">
                  <BookOpen size={15} /> 說明
              </button>
@@ -1654,21 +1810,99 @@ export default function App() {
         <div className="lg:col-span-6 flex flex-col items-center justify-start relative">
             {gameState.winner ? (
                 <div className="fixed z-50 inset-0 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
-                    <div className="bg-stone-950 p-10 rounded-2xl border-2 border-amber-400 text-center shadow-[0_0_80px_rgba(251,191,36,0.35)] max-w-md w-full relative overflow-hidden">
-                        <Trophy size={72} className="mx-auto text-amber-400 mb-4 drop-shadow-[0_0_20px_rgba(251,191,36,0.6)]" />
-                        <h2 className="text-4xl font-bold text-amber-200 mb-2">冒險勝利！</h2>
-                        <p className="text-xl text-amber-400 mb-7 italic">{gameState.winner.name} {gameState.winner.hasClaimedTreasure ? '奪得皇家寶藏，成為傳奇王者！' : '搖響警鐘，成為果園大富豪！'}</p>
-                        <button 
-                            onClick={resetGame} 
-                            className="bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-500 hover:to-amber-600 text-white font-bold px-8 py-3.5 rounded-full transition-transform hover:scale-105 flex items-center gap-2 mx-auto tracking-widest shadow-lg"
-                        >
-                            <RefreshCw size={18}/> 再玩一次
-                        </button>
+                    <div className="bg-stone-950 p-8 md:p-10 rounded-2xl border-2 border-amber-400 text-center shadow-[0_0_80px_rgba(251,191,36,0.45)] max-w-md w-full relative overflow-hidden animate-treasure-pop">
+                        <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-80 h-80 rounded-full bg-[conic-gradient(from_0deg,transparent_0deg,rgba(251,191,36,0.22)_20deg,transparent_40deg,rgba(251,191,36,0.22)_60deg,transparent_80deg,rgba(251,191,36,0.22)_100deg,transparent_120deg)] animate-spin-slow" />
+                        <div className="relative z-10">
+                          <span className="inline-block px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs font-extrabold tracking-widest mb-4">
+                            🔔 警鐘響徹橡光村・熊來了！
+                          </span>
+                          <div className="relative w-24 h-24 mx-auto mb-3 animate-bounce">
+                            <div className="w-24 h-24 rounded-full p-1 bg-gradient-to-br from-amber-300 via-yellow-500 to-amber-700 shadow-[0_0_30px_rgba(251,191,36,0.6)]">
+                              <CharacterAvatar id={gameState.winner.id} />
+                            </div>
+                            <div className="absolute -top-2 -right-2 p-1.5 rounded-full bg-amber-400 text-stone-950 shadow-lg">
+                              <Trophy size={18} />
+                            </div>
+                          </div>
+                          <h2 className="text-3xl md:text-4xl font-bold text-amber-200 mb-2">🎉 冒險勝利！</h2>
+                          <p className="text-lg text-amber-300 font-bold mb-2">
+                            {gameState.winner.name} {gameState.winner.hasClaimedTreasure ? '奪得皇家寶藏，成為傳奇王者！' : '搖響警鐘，成為果園大富豪！'}
+                          </p>
+                          <p className="text-xs text-stone-300 mb-4">
+                            🍎 冠軍採集蘋果：{gameState.winner.apples} 顆 · 全村村民已安全避難！
+                          </p>
+                          <div className="mb-5 bg-stone-900/90 border border-amber-700/40 rounded-xl p-3 text-left space-y-2 max-h-56 overflow-y-auto">
+                            <div className="text-[11px] font-bold text-amber-300/90 tracking-widest uppercase border-b border-stone-800 pb-1.5 flex justify-between">
+                              <span>玩家戰績排名</span>
+                              <span>蘋果數 / 寶藏</span>
+                            </div>
+                            {[...gameState.players]
+                              .sort((a, b) => {
+                                if (a.hasClaimedTreasure !== b.hasClaimedTreasure) {
+                                  return a.hasClaimedTreasure ? -1 : 1;
+                                }
+                                return b.apples - a.apples;
+                              })
+                              .map((p, idx) => {
+                                const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}.`;
+                                return (
+                                  <div
+                                    key={p.id}
+                                    className={`flex items-center justify-between px-2.5 py-2 rounded-lg border text-xs ${
+                                      idx === 0
+                                        ? 'bg-amber-950/60 border-amber-400/60 text-amber-100 font-bold'
+                                        : 'bg-stone-950/70 border-stone-800 text-stone-300'
+                                    }`}
+                                  >
+                                    <div className="flex items-center gap-2">
+                                      <span className="w-5 text-center font-extrabold">{medal}</span>
+                                      <div
+                                        className="w-7 h-7 rounded-full overflow-hidden border shrink-0 bg-stone-900"
+                                        style={{ borderColor: p.color }}
+                                      >
+                                        <CharacterAvatar id={p.id} />
+                                      </div>
+                                      <span>{p.name}</span>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                      {p.hasClaimedTreasure && (
+                                        <span className="px-1.5 py-0.5 rounded bg-yellow-500/20 border border-yellow-400/60 text-yellow-300 text-[10px] font-bold">
+                                          👑 寶藏
+                                        </span>
+                                      )}
+                                      <span className="flex items-center gap-1 font-extrabold text-red-300">
+                                        <Apple size={13} className="fill-red-500/50" /> {p.apples} 顆
+                                      </span>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                          </div>
+                          <button 
+                              onClick={resetGame} 
+                              className="bg-gradient-to-r from-amber-500 to-amber-700 hover:from-amber-400 hover:to-amber-600 text-white font-bold px-8 py-3.5 rounded-full transition-transform hover:scale-105 flex items-center gap-2 mx-auto tracking-widest shadow-lg"
+                          >
+                              <RefreshCw size={18}/> 再玩一次
+                          </button>
+                        </div>
                     </div>
                 </div>
             ) : null}
 
            <div className="w-full relative">
+               {bellVictory && (
+                 <div className="pointer-events-none absolute inset-x-0 top-12 z-30 flex flex-col items-center gap-2 px-4">
+                   <div className="px-5 py-1.5 rounded-full bg-stone-950/90 border border-amber-400/80 text-amber-300 font-extrabold text-xs tracking-[0.2em] shadow-lg uppercase">
+                     🔔 警鐘長鳴・橡光村危機解除！
+                   </div>
+                   <div className="px-6 py-3 rounded-2xl bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 border-2 border-white text-stone-950 font-black text-base md:text-lg tracking-wider shadow-[0_0_40px_rgba(251,191,36,0.95)] animate-bounce text-center">
+                     「熊來了！！大家快進庇護所！！」
+                     <span className="block text-xs font-bold text-stone-900 mt-0.5">
+                       — {bellVictory.ringerName} 正在高塔全力搖鐘
+                     </span>
+                   </div>
+                 </div>
+               )}
                {combatBanner && (
                  <div className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-30 px-5 py-2 rounded-full bg-gradient-to-r from-red-700 via-amber-600 to-red-700 border-2 border-amber-300 text-white font-extrabold text-sm tracking-wider shadow-[0_0_30px_rgba(239,68,68,0.75)] animate-bounce whitespace-nowrap">
                    {combatBanner}
@@ -1684,6 +1918,7 @@ export default function App() {
                  loot={gameState.loot}
                  brokenBridges={gameState.brokenBridges}
                  turnCount={gameState.turnCount}
+                 bellVictory={bellVictory}
                />
            </div>
         </div>

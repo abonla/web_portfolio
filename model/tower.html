@@ -142,8 +142,11 @@ function main() {
         const boxSize = box.getSize(new THREE.Vector3()).length();
         const boxCenter = box.getCenter(new THREE.Vector3());
 
+        // Position camera on the windmill-blades front side (+Z) before framing
+        camera.position.set(boxCenter.x, boxCenter.y + boxSize * 0.1, boxCenter.z + 20);
+
         // set the camera to frame the box
-        frameArea(boxSize * 1.2, boxSize, boxCenter, camera);
+        frameArea(boxSize * 1.05, boxSize, boxCenter, camera);
 
         // update the Trackball controls to handle the new size
         controls.maxDistance = boxSize * 10;

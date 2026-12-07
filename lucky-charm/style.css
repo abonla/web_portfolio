@@ -575,32 +575,47 @@ body {
 /* 響應式佈局 */
 @media (max-width: 860px) {
   .hud-header {
-    top: 14px;
-    left: 14px;
-    right: 14px;
+    top: 12px;
+    left: 12px;
+    right: 12px;
+  }
+
+  .brand-badge {
+    padding: 8px 14px;
+  }
+
+  .brand-title {
+    font-size: 14px;
+  }
+
+  .icon-btn {
+    padding: 8px 10px;
+  }
+
+  .icon-btn .btn-label {
+    display: none;
   }
   
   .lucky-meter-panel {
     top: auto;
-    bottom: 120px;
-    right: 14px;
-    width: 200px;
-    padding: 12px 14px;
+    bottom: 84px;
+    right: 12px;
+    width: 175px;
+    padding: 10px 12px;
   }
 
   .interactive-overlay {
-    bottom: 16px;
-    left: 14px;
-    right: 14px;
+    bottom: 14px;
+    left: 12px;
+    right: 12px;
     flex-direction: column;
     align-items: stretch;
-    gap: 12px;
+    gap: 10px;
   }
 
+  /* 手機版隱藏操作說明卡片，避免遮擋小熊主視覺 */
   .instruction-card {
-    max-width: 100%;
-    padding: 12px 14px;
-    font-size: 12px;
+    display: none;
   }
 
   .action-dock {
@@ -609,7 +624,7 @@ body {
 
   .primary-action-btn {
     flex: 1;
-    padding: 12px 18px;
+    padding: 12px 16px;
   }
 
   .secondary-action-btn {

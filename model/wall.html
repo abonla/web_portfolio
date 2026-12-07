@@ -142,8 +142,9 @@ function main() {
         const boxSize = box.getSize(new THREE.Vector3()).length();
         const boxCenter = box.getCenter(new THREE.Vector3());
 
-        // set the camera to frame the box
-        frameArea(boxSize * 1.2, boxSize, boxCenter, camera);
+        // set the camera closer to frame the castle wall & gate dramatically
+        frameArea(boxSize * 0.36, boxSize, boxCenter, camera);
+        camera.position.y = boxCenter.y + boxSize * 0.06;
 
         // update the Trackball controls to handle the new size
         controls.maxDistance = boxSize * 10;

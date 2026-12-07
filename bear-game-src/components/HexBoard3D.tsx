@@ -25,6 +25,7 @@ interface HexBoard3DProps {
   brokenBridges: HexCoordinate[];
   autoRotate?: boolean;
   turnCount?: number;
+  bellVictory?: { ringerId: string; winnerId: string } | null;
 }
 
 const HEX_RADIUS = 1.05;
@@ -86,6 +87,7 @@ export const HexBoard3D: React.FC<HexBoard3DProps> = ({
   brokenBridges,
   autoRotate = false,
   turnCount = 1,
+  bellVictory = null,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [hoveredHex, setHoveredHex] = useState<{ coord: HexCoordinate; terrain: TerrainType } | null>(null);
@@ -101,6 +103,7 @@ export const HexBoard3D: React.FC<HexBoard3DProps> = ({
     brokenBridges,
     autoRotate,
     turnCount,
+    bellVictory,
   });
   propsRef.current = {
     players,
@@ -112,6 +115,7 @@ export const HexBoard3D: React.FC<HexBoard3DProps> = ({
     brokenBridges,
     autoRotate,
     turnCount,
+    bellVictory,
   };
 
   const cameraCtrlRef = useRef<{
@@ -556,6 +560,52 @@ export const HexBoard3D: React.FC<HexBoard3DProps> = ({
       update: (dt: number, progress: number) => void;
     }[] = [];
 
+    // Grand Bell-Ringing Finale Stage (visible only during curBellVictory)
+    const bellFinaleGroup = new THREE.Group();
+    bellFinaleGroup.visible = false;
+    scene.add(bellFinaleGroup);
+
+    const ropeMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.024, 0.024, 1.32, 8),
+      new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xca8a04, emissiveIntensity: 0.45 })
+    );
+    ropeMesh.position.set(0, 1.65, 0.42);
+    ropeMesh.rotation.x = 0.28;
+    bellFinaleGroup.add(ropeMesh);
+
+    const bellWaves: THREE.Mesh[] = [];
+    for (let i = 0; i < 3; i++) {
+      const wave = new THREE.Mesh(
+        new THREE.TorusGeometry(0.55, 0.038, 8, 32),
+        new THREE.MeshBasicMaterial({
+          color: i % 2 === 0 ? 0xfacc15 : 0xf97316,
+          transparent: true,
+          opacity: 0.9,
+        })
+      );
+      wave.rotation.x = Math.PI / 2;
+      wave.position.set(0, 2.15, 0);
+      bellFinaleGroup.add(wave);
+      bellWaves.push(wave);
+    }
+
+    const confettiColors = [0xfacc15, 0xef4444, 0x38bdf8, 0x4ade80, 0xf472b6];
+    const finaleSparks: { mesh: THREE.Mesh; angle: number; radius: number; speed: number; phase: number }[] = [];
+    for (let i = 0; i < 32; i++) {
+      const sp = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.065, 0),
+        new THREE.MeshBasicMaterial({ color: confettiColors[i % confettiColors.length] })
+      );
+      bellFinaleGroup.add(sp);
+      finaleSparks.push({
+        mesh: sp,
+        angle: (i / 32) * Math.PI * 2,
+        radius: 0.75 + (i % 4) * 0.45,
+        speed: 1.2 + (i % 5) * 0.35,
+        phase: i * 0.4,
+      });
+    }
+
     const spawnEffect = (pos: HexCoordinate, type: VisualEffect['type']) => {
       const world = hexToWorld(pos);
       const terrain = MAP_DATA.get(coordToString(pos)) || TerrainType.GRASS;
@@ -784,6 +834,7 @@ export const HexBoard3D: React.FC<HexBoard3DProps> = ({
     let animId = 0;
     const clock = new THREE.Clock();
     let currentDayProgress = ((propsRef.current.turnCount - 1) % 12) / 12;
+    let bellVictoryElapsed = 0;
 
     const skyDayColor = new THREE.Color(0x9ad1c2);
     const skyDuskColor = new THREE.Color(0xfdba74);
@@ -810,7 +861,50 @@ export const HexBoard3D: React.FC<HexBoard3DProps> = ({
         brokenBridges: curBroken,
         autoRotate: shouldAutoRotate,
         turnCount: curTurnCount,
+        bellVictory: curBellVictory,
       } = propsRef.current;
+
+      // Dramatic Low-Angle Heroic Camera & Grand Bell Finale
+      if (curBellVictory) {
+        bellVictoryElapsed += dt;
+        bellFinaleGroup.visible = true;
+
+        const heroTarget = new THREE.Vector3(0, 1.48, 0.22);
+        const camGoal = new THREE.Vector3(
+          Math.sin(bellVictoryElapsed * 0.45) * 1.45,
+          1.15 + Math.min(0.55, bellVictoryElapsed * 0.1),
+          3.15
+        );
+        controls.target.lerp(heroTarget, Math.min(1, dt * 4.5));
+        camera.position.lerp(camGoal, Math.min(1, dt * 3.6));
+
+        // Bell rope pulling motion
+        ropeMesh.position.y = 1.65 + Math.sin(elapsed * 14) * 0.14;
+
+        // Expanding golden soundwaves from the belfry
+        bellWaves.forEach((wave, idx) => {
+          const wp = ((bellVictoryElapsed * 1.35 + idx * 0.33) % 1);
+          wave.scale.setScalar(0.7 + wp * 3.4);
+          wave.position.y = 2.15 + wp * 0.35;
+          (wave.material as THREE.MeshBasicMaterial).opacity = (1 - wp) * 0.9;
+        });
+
+        // Grand rising celebration fireworks
+        finaleSparks.forEach((s) => {
+          const h = ((bellVictoryElapsed * s.speed + s.phase) % 3.2);
+          const a = s.angle + bellVictoryElapsed * 0.9;
+          s.mesh.position.set(
+            Math.cos(a) * (s.radius + h * 0.22),
+            0.7 + h * 1.15,
+            Math.sin(a) * (s.radius + h * 0.22)
+          );
+          s.mesh.rotation.x += dt * 6;
+          s.mesh.rotation.y += dt * 5;
+        });
+      } else {
+        bellVictoryElapsed = 0;
+        bellFinaleGroup.visible = false;
+      }
 
       // 12-turn Day/Night Cycle & Moving Sun Shadows
       const targetProgress = ((curTurnCount - 1) % 12) / 12;
@@ -943,7 +1037,9 @@ export const HexBoard3D: React.FC<HexBoard3DProps> = ({
           p.obj.rotation.y = elapsed * 1.8;
           p.obj.position.y = 0.72 + Math.sin(elapsed * 2.5) * 0.08;
         } else if (p.kind === 'bell') {
-          p.obj.rotation.z = Math.sin(elapsed * 2.2) * 0.14;
+          p.obj.rotation.z = curBellVictory
+            ? Math.sin(elapsed * 16) * 0.58
+            : Math.sin(elapsed * 2.2) * 0.14;
         } else if (p.kind === 'flame') {
           const s = 0.9 + Math.sin(elapsed * 12 + p.phase) * 0.18;
           p.obj.scale.set(1, s, 1);
@@ -984,7 +1080,10 @@ export const HexBoard3D: React.FC<HexBoard3DProps> = ({
 
         let offsetX = 0;
         let offsetZ = 0;
-        if (bucket.length > 1) {
+        if (curBellVictory && isPlayer && entity.id === curBellVictory.ringerId) {
+          offsetX = 0;
+          offsetZ = 0.56;
+        } else if (bucket.length > 1) {
           const angle = (idxInBucket / bucket.length) * Math.PI * 2;
           const r = 0.36;
           offsetX = Math.cos(angle) * r;
@@ -1041,9 +1140,21 @@ export const HexBoard3D: React.FC<HexBoard3DProps> = ({
           entry.currentPos.lerp(entry.targetPos, Math.min(1, dt * 10));
           const hopY = Math.sin(entry.hopProgress * Math.PI) * 0.55;
           entry.group.position.set(entry.currentPos.x + extraX, entry.currentPos.y + hopY + extraY, entry.currentPos.z + extraZ);
+        } else if (
+          curBellVictory &&
+          isPlayer &&
+          (entity.id === curBellVictory.ringerId || entity.id === curBellVictory.winnerId)
+        ) {
+          // Ringing the bell rope & shouting "Bears are coming!" + victory cheer
+          const pullJump = Math.abs(Math.sin(elapsed * 7.5 + entity.id.charCodeAt(1))) * 0.28;
+          entry.group.position.set(entry.targetPos.x, entry.targetPos.y + pullJump, entry.targetPos.z);
+          entry.group.rotation.x = Math.sin(elapsed * 14) * 0.18 - 0.14; // Lean back shouting & pulling rope
+          entry.group.rotation.y = Math.sin(elapsed * 4.5) * 0.3;
         } else {
           const bob = Math.sin(elapsed * 3 + entity.id.charCodeAt(1)) * 0.025;
           entry.group.position.set(entry.targetPos.x + extraX, entry.targetPos.y + bob + extraY, entry.targetPos.z + extraZ);
+          entry.group.rotation.x = 0;
+          entry.group.rotation.y = 0;
         }
 
         if (isPlayer && curPlayer && curPlayer.id === entity.id) {
@@ -1101,9 +1212,13 @@ export const HexBoard3D: React.FC<HexBoard3DProps> = ({
         }
       }
 
-      controls.autoRotate = !!shouldAutoRotate;
-      controls.autoRotateSpeed = 0.85;
-      controls.update();
+      if (curBellVictory) {
+        camera.lookAt(controls.target);
+      } else {
+        controls.autoRotate = !!shouldAutoRotate;
+        controls.autoRotateSpeed = 0.85;
+        controls.update();
+      }
       renderer.render(scene, camera);
     };
 

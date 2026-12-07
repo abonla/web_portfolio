@@ -409,27 +409,33 @@
     ears = [leftEarGroup, rightEarGroup];
     bearGroup.add(headGroup);
 
-    // 5. 手臂關節 (以肩膀為樞軸 Pivot，做拿蘋果動作)
-    // 左手臂（待機搭在身旁或歡呼）
+    // 5. 手臂關節 (以肩膀為樞軸 Pivot，向外自然垂放不穿模)
+    // 左手臂
     leftArmGroup = new THREE.Group();
-    leftArmGroup.position.set(-0.75, 1.25, 0.1);
-    const leftArmGeo = new THREE.CylinderGeometry(0.22, 0.26, 0.85, 6);
+    leftArmGroup.position.set(-0.82, 1.28, 0.12);
+    const leftArmGeo = new THREE.CylinderGeometry(0.21, 0.25, 0.85, 8);
     const leftArmMesh = new THREE.Mesh(leftArmGeo, furMat);
     leftArmMesh.position.y = -0.38;
     leftArmMesh.castShadow = true;
-    leftArmGroup.add(leftArmMesh);
-    leftArmGroup.rotation.z = Math.PI / 10;
+    const leftPaw = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), furMat);
+    leftPaw.position.y = -0.8;
+    leftPaw.castShadow = true;
+    leftArmGroup.add(leftArmMesh, leftPaw);
+    leftArmGroup.rotation.z = -Math.PI / 7;
     bearGroup.add(leftArmGroup);
 
     // 右手臂（拿蘋果吃的主要手臂）
     rightArmGroup = new THREE.Group();
-    rightArmGroup.position.set(0.75, 1.25, 0.1);
-    const rightArmGeo = new THREE.CylinderGeometry(0.22, 0.26, 0.85, 6);
+    rightArmGroup.position.set(0.82, 1.28, 0.12);
+    const rightArmGeo = new THREE.CylinderGeometry(0.21, 0.25, 0.85, 8);
     const rightArmMesh = new THREE.Mesh(rightArmGeo, furMat);
     rightArmMesh.position.y = -0.38;
     rightArmMesh.castShadow = true;
-    rightArmGroup.add(rightArmMesh);
-    rightArmGroup.rotation.z = -Math.PI / 10;
+    const rightPaw = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), furMat);
+    rightPaw.position.y = -0.8;
+    rightPaw.castShadow = true;
+    rightArmGroup.add(rightArmMesh, rightPaw);
+    rightArmGroup.rotation.z = Math.PI / 7;
     bearGroup.add(rightArmGroup);
 
     scene.add(bearGroup);
@@ -554,11 +560,11 @@
     tl.to(ears[0].rotation, { z: -0.2, duration: 0.25, yoyo: true, repeat: 1 }, 0);
     tl.to(ears[1].rotation, { z: 0.2, duration: 0.25, yoyo: true, repeat: 1 }, 0);
 
-    // 2. 右手伸出拿起蘋果
+    // 2. 右手往前伸出拿起蘋果 (負 X 旋轉為往前抬起)
     tl.to(rightArmGroup.rotation, {
-      x: 0.8,
-      y: -0.6,
-      z: -0.4,
+      x: -0.95,
+      y: 0.35,
+      z: 0.25,
       duration: 0.5,
       ease: 'power2.out'
     });
@@ -572,11 +578,11 @@
       ease: 'power2.inOut'
     }, '-=0.35');
 
-    // 3. 手臂將蘋果送至嘴邊、頭靠近
+    // 3. 手臂往前上方將蘋果送至嘴邊、頭靠近
     tl.to(rightArmGroup.rotation, {
-      x: 1.6,
-      y: -0.85,
-      z: -0.2,
+      x: -1.75,
+      y: 0.45,
+      z: 0.15,
       duration: 0.45,
       ease: 'power3.out'
     });
@@ -617,13 +623,13 @@
     });
 
     tl.to(headGroup.rotation, { x: -0.2, y: 0, z: 0, duration: 0.4, ease: 'back.out(2)' });
-    tl.to(rightArmGroup.rotation, { x: 2.7, y: 0, z: -0.5, duration: 0.4, ease: 'back.out(2)' }, '<');
-    tl.to(leftArmGroup.rotation, { x: 2.7, y: 0, z: 0.5, duration: 0.4, ease: 'back.out(2)' }, '<');
+    tl.to(rightArmGroup.rotation, { x: -2.55, y: 0, z: 0.45, duration: 0.4, ease: 'back.out(2)' }, '<');
+    tl.to(leftArmGroup.rotation, { x: -2.55, y: 0, z: -0.45, duration: 0.4, ease: 'back.out(2)' }, '<');
     tl.to(bearGroup.position, { y: 0.3, duration: 0.25, yoyo: true, repeat: 2 }, '<');
 
-    // 8. 歡呼收尾，雙臂放鬆
-    tl.to(rightArmGroup.rotation, { x: 0, y: 0, z: -Math.PI / 10, duration: 0.6, ease: 'power2.out' }, '+=0.4');
-    tl.to(leftArmGroup.rotation, { x: 0, y: 0, z: Math.PI / 10, duration: 0.6, ease: 'power2.out' }, '<');
+    // 8. 歡呼收尾，雙臂向外自然垂放
+    tl.to(rightArmGroup.rotation, { x: 0, y: 0, z: Math.PI / 7, duration: 0.6, ease: 'power2.out' }, '+=0.4');
+    tl.to(leftArmGroup.rotation, { x: 0, y: 0, z: -Math.PI / 7, duration: 0.6, ease: 'power2.out' }, '<');
     tl.to(headGroup.rotation, { x: 0, y: 0, z: 0, duration: 0.6 }, '<');
 
     // 9. 一顆全新的幸運蘋果從樹梢蹦跳誕生！
@@ -861,7 +867,8 @@
     // 1. 小熊呼吸閒置動畫 (Idle)
     if (!isEating && bearGroup) {
       bearGroup.position.y = Math.sin(elapsedTime * 2.2) * 0.03;
-      leftArmGroup.rotation.z = Math.PI / 10 + Math.sin(elapsedTime * 1.8) * 0.04;
+      leftArmGroup.rotation.z = -Math.PI / 7 + Math.sin(elapsedTime * 1.8) * 0.04;
+      rightArmGroup.rotation.z = Math.PI / 7 - Math.sin(elapsedTime * 1.8) * 0.04;
     }
 
     // 2. 蘋果在木樁上微微呼吸浮動

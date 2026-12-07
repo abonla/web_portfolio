@@ -38,21 +38,134 @@ $(function () {
 		}, 200);
 	});
 
-	// filter items on button click
-	$('header').on('click', 'a', function () {
-		var filterValue = $(this).attr('data-filter');
+	function renderThreeFacade($card) {
+		if ($card.find('.three-facade').length > 0) return;
+		var titleZh = $card.attr('data-three-title') || '3D 互動作品';
+		var titleEn = $card.attr('data-three-title-en') || titleZh;
+		var tech = $card.attr('data-three-tech') || 'WebGL / 3D';
+		var thumb = $card.attr('data-three-thumb') || '';
+		var imgHtml = thumb
+			? '<img class="three-facade-img" src="' + thumb + '" alt="' + titleZh + '" loading="lazy" decoding="async" />'
+			: '';
+		$card.prepend(
+			'<div class="three-facade" role="button" tabindex="0">' +
+			imgHtml +
+			'<div class="three-facade-overlay">' +
+			'<span class="three-facade-tech">' + tech + '</span>' +
+			'<h3 class="three-facade-title"><span class="lang-zh">' + titleZh + '</span><span class="lang-en">' + titleEn + '</span></h3>' +
+			'<button type="button" class="three-facade-btn"><i class="fa fa-play" aria-hidden="true"></i> <span class="lang-zh">啟動 3D 互動</span><span class="lang-en">Launch 3D</span></button>' +
+			'</div>' +
+			'</div>'
+		);
+	}
+
+	function mountThreeIframe($card) {
+		if ($card.data('threeMounted')) return;
+		var src = $card.attr('data-three-src');
+		if (!src) return;
+		var title = $card.attr('data-three-title') || '3D Interactive';
+		$card.data('threeMounted', true);
+		$card.find('.three-facade').remove();
+		$card.prepend('<iframe src="' + src + '" frameborder="0" title="' + title + '"></iframe>');
+		if ($card.find('.three-scroll-btns').length === 0) {
+			$card.append(
+				'<div class="three-scroll-btns">' +
+				'<button class="three-scroll-up">&#9650;</button>' +
+				'<button class="three-scroll-down">&#9660;</button>' +
+				'</div>'
+			);
+		}
+	}
+
+	function unmountAllThreeIframes() {
+		$('.grid-item.three[data-three-src]').each(function () {
+			var $card = $(this);
+			if (!$card.data('threeMounted')) return;
+			$card.data('threeMounted', false);
+			$card.find('iframe').remove();
+			$card.find('.three-scroll-btns').remove();
+			renderThreeFacade($card);
+		});
+	}
+
+	// 初始化 3D Click-to-Play Facades（搭配實機截圖，避免同時載入 10 個 WebGL 造成卡頓或黑屏）
+	$('.grid-item.three[data-three-src]').each(function () {
+		renderThreeFacade($(this));
+	});
+	$grid.isotope('layout');
+
+	// 點擊任何 3D 預覽圖 -> 在導覽列下方全版展示，並可透過「返回 3D 預覽」退回
+	$(document).on('click', '.three-facade', function () {
+		var $card = $(this).closest('.grid-item.three');
+		var filterSelector = $card.attr('data-three-filter');
+		if (filterSelector) {
+			applyPortfolioFilter(filterSelector, true);
+			$('html, body').animate({ scrollTop: $('.portfolio-content').offset().top - 4 }, 260);
+		} else {
+			mountThreeIframe($card);
+		}
+	});
+
+	$(document).on('click', '#three-back-btn', function () {
+		unmountAllThreeIframes();
+		applyPortfolioFilter('.three', false);
+		$('html, body').animate({ scrollTop: $('.portfolio-content').offset().top - 12 }, 260);
+	});
+
+	function applyPortfolioFilter(filterValue, isFullbleed) {
+		if (!filterValue) return;
+		if (filterValue === '.bio') {
+			$('.bio').show();
+		}
+		if (!isFullbleed) {
+			unmountAllThreeIframes();
+		}
+		var isHomeAll = filterValue === '*:not(.bio)';
+		$('body').toggleClass('is-filtered', !isHomeAll && !isFullbleed);
+		$('body').toggleClass('three-fullbleed', !!isFullbleed);
+
+		if (isFullbleed) {
+			$(filterValue).each(function () {
+				mountThreeIframe($(this));
+			});
+		}
+
 		$grid.isotope({ filter: filterValue });
-		// Isotope 動畫完成後再觸發 3D iframe resize，確保 canvas 尺寸已正確
 		$grid.one('arrangeComplete', function () {
+			if (isFullbleed) {
+				$('.grid').css('height', 'auto');
+			}
 			setTimeout(function () {
 				$('.three iframe').each(function () {
 					try {
 						this.contentWindow.dispatchEvent(new Event('resize'));
 					} catch (e) {}
 				});
-			}, 50);
+			}, 60);
 		});
+	}
+
+	// filter items on header, hero CTA, or featured card click
+	$('header').on('click', 'a', function () {
+		var filterValue = $(this).attr('data-filter');
+		if (!filterValue) return;
+		var isFullbleed = $(this).attr('data-fullbleed') === 'true';
+		applyPortfolioFilter(filterValue, isFullbleed);
 	});
+
+	$(document).on('click', '.js-hero-filter, .js-featured-launch', function () {
+		var filterValue = $(this).attr('data-filter');
+		var isFullbleed = $(this).attr('data-fullbleed') === 'true';
+		applyPortfolioFilter(filterValue, isFullbleed);
+		$('html, body').animate({ scrollTop: $('.portfolio-content').offset().top - 12 }, 320);
+	});
+
+	// 支援從遊戲返回時直接定位到 3D 或熊出沒區塊 (#three / #bear3d)
+	if (window.location.hash === '#three' || window.location.hash === '#bear3d') {
+		var isHashFullbleed = window.location.hash === '#bear3d';
+		var initFilter = isHashFullbleed ? '.bear3d' : '.three';
+		applyPortfolioFilter(initFilter, isHashFullbleed);
+	}
 });
 
 //時間軸data
@@ -112,9 +225,34 @@ $(document).ready(function () {
 	})
 });
 
-// 手機版 3D 滾動按鈕：注入 ▲▼ 讓使用者可上下滑動頁面，同時保留 3D 觸控操作
+// 手機版 3D 滾動按鈕 & 圖片卡片 Hover 標題遮罩
 $(document).ready(function () {
-	$('.grid-item.three').append(
+	$('.grid-item > a[data-fancybox]').each(function () {
+		var $a = $(this);
+		if ($a.find('.card-hover-title').length > 0) return;
+		var titleZh = ($a.attr('data-title-zh') || '').trim();
+		var titleEn = ($a.attr('data-title-en') || '').trim();
+		if (!titleZh && !titleEn) {
+			var href = $a.attr('href') || '';
+			var isVideo = href.indexOf('youtube.com') !== -1 || href.indexOf('youtu.be') !== -1;
+			if (!isVideo) {
+				var raw = href.split('/').pop().replace(/\.[^.]+$/, '');
+				titleZh = raw.replace(/[-_]\d{10,}$/, '').replace(/_/g, ' ').trim();
+			}
+		}
+		if (titleZh || titleEn) {
+			var zhText = titleZh || titleEn;
+			var enText = titleEn || titleZh;
+			$a.append(
+				'<span class="card-hover-title">' +
+				'<span class="lang-zh">' + zhText + '</span>' +
+				'<span class="lang-en">' + enText + '</span>' +
+				'</span>'
+			);
+		}
+	});
+
+	$('.grid-item.three').has('iframe').append(
 		'<div class="three-scroll-btns">' +
 		'<button class="three-scroll-up">&#9650;</button>' +
 		'<button class="three-scroll-down">&#9660;</button>' +

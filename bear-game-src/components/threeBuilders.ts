@@ -574,7 +574,7 @@ export function buildPlayerMesh(player: Player): THREE.Group {
   const g = new THREE.Group();
   const colorNum = new THREE.Color(player.color).getHex();
 
-  // Base Pedestal & Color Ring (higher segment count for smooth silhouette)
+  // Base Pedestal & Color Ring
   const ped = new THREE.Mesh(
     new THREE.CylinderGeometry(0.36, 0.4, 0.08, 28),
     new THREE.MeshStandardMaterial({ color: 0x1c1917, metalness: 0.35, roughness: 0.65 })
@@ -589,276 +589,408 @@ export function buildPlayerMesh(player: Player): THREE.Group {
   ring.position.y = 0.08;
   g.add(ped, ring);
 
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xfcd5b5, roughness: 0.6 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xf7c595, roughness: 0.62 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e1b18, roughness: 0.35 });
   const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
-  const bootMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.8 });
-  const leatherMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.78 });
-  const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.78, roughness: 0.22 });
+  const bootMat = new THREE.MeshStandardMaterial({ color: 0x452815, roughness: 0.8 });
+  const leatherMat = new THREE.MeshStandardMaterial({ color: 0x6b3e1b, roughness: 0.78 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.72, roughness: 0.25 });
+  const furTrimMat = new THREE.MeshStandardMaterial({ color: 0xe7d3b0, roughness: 0.85 });
 
-  // Rounded Storybook Boots with Cuff Trim
+  // Rounded Storybook Boots (Hunter gets fur cuffs matching original art)
   [-0.095, 0.095].forEach((bx) => {
-    const bootShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.062, 0.11, 14), bootMat);
-    bootShaft.position.set(bx, 0.135, 0.02);
-    const bootToe = new THREE.Mesh(new THREE.SphereGeometry(0.062, 14, 12), bootMat);
-    bootToe.scale.set(0.95, 0.72, 1.3);
-    bootToe.position.set(bx, 0.105, 0.055);
+    const bootShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.064, 0.12, 14), bootMat);
+    bootShaft.position.set(bx, 0.14, 0.02);
+    const bootToe = new THREE.Mesh(new THREE.SphereGeometry(0.064, 14, 12), bootMat);
+    bootToe.scale.set(0.95, 0.72, 1.32);
+    bootToe.position.set(bx, 0.105, 0.058);
     g.add(bootShaft, bootToe);
+    if (player.id === 'p4') {
+      const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.022, 8, 14), furTrimMat);
+      cuff.rotation.x = Math.PI / 2;
+      cuff.position.set(bx, 0.2, 0.02);
+      g.add(cuff);
+    }
   });
 
-  // Arms, Puffed Shoulders & Rounded Hands
+  // Arms & Hands (poses tailored to match each character's original art!)
   const armColor =
-    player.id === 'p1' ? 0xdc2626 :
+    player.id === 'p1' ? 0x2f3a3c :
     player.id === 'p2' ? 0x1d4ed8 :
-    player.id === 'p3' ? 0x78350f :
+    player.id === 'p3' ? 0x6b3818 :
     player.id === 'p4' ? 0x15803d : 0x60a5fa;
   const armMat = new THREE.MeshStandardMaterial({ color: armColor, roughness: 0.65 });
+  const handMat = player.id === 'p4' ? leatherMat : skinMat;
   [-1, 1].forEach((side) => {
-    const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.072, 14, 12), armMat);
+    const isTycoonRightFist = player.id === 'p2' && side === -1;
+    const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.07, 14, 12), armMat);
     shoulder.position.set(side * 0.2, 0.56, 0.01);
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.046, 0.25, 14), armMat);
-    arm.position.set(side * 0.245, 0.45, 0.02);
-    arm.rotation.z = -side * 0.28;
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.048, 0.25, 14), armMat);
+    if (isTycoonRightFist) {
+      // Tycoon raises right fist!
+      arm.position.set(side * 0.27, 0.6, 0.1);
+      arm.rotation.z = 0.65;
+      arm.rotation.x = -0.5;
+    } else {
+      arm.position.set(side * 0.245, 0.45, 0.02);
+      arm.rotation.z = -side * 0.28;
+    }
     arm.castShadow = true;
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.056, 14, 12), skinMat);
-    hand.position.set(side * 0.285, 0.33, 0.04);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 12), handMat);
+    if (isTycoonRightFist) {
+      hand.position.set(side * 0.34, 0.71, 0.18);
+    } else {
+      hand.position.set(side * 0.285, 0.33, 0.04);
+    }
     g.add(shoulder, arm, hand);
   });
 
-  // High-poly Head, Nose, Rosy Blush Cheeks, Sparkling Eyes & Cute Smile
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.215, 28, 24), skinMat);
+  // High-poly Head, Ears & Cheek Blush
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 28, 24), skinMat);
   head.position.y = 0.81;
   head.castShadow = true;
   g.add(head);
 
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 10), skinMat);
-  nose.position.set(0, 0.785, 0.212);
-  const cheekMat = new THREE.MeshStandardMaterial({ color: 0xfda4af, roughness: 0.75 });
-  const cheekL = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 10), cheekMat);
-  cheekL.scale.set(1.2, 0.75, 0.5);
-  cheekL.position.set(-0.115, 0.76, 0.175);
-  const cheekR = cheekL.clone();
-  cheekR.position.x = 0.115;
+  // Cute ears (for Tycoon, Minister, Hunter, Mayor)
+  if (player.id !== 'p1') {
+    [-0.215, 0.215].forEach((ex) => {
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 10), skinMat);
+      ear.scale.set(0.6, 1.0, 0.8);
+      ear.position.set(ex, 0.8, 0.01);
+      g.add(ear);
+    });
+  }
 
-  // Big Expressive Eyes with White Catchlights
-  const eyeScale = player.id === 'p1' ? 1.25 : 1.0;
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 10), skinMat);
+  nose.position.set(0, 0.785, 0.216);
+  const cheekMat = new THREE.MeshStandardMaterial({ color: 0xf4978e, roughness: 0.75 });
+  const cheekL = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 10), cheekMat);
+  cheekL.scale.set(1.2, 0.75, 0.45);
+  cheekL.position.set(-0.12, 0.755, 0.178);
+  const cheekR = cheekL.clone();
+  cheekR.position.x = 0.12;
+  g.add(nose, cheekL, cheekR);
+
+  // Eyes (sized & styled per character)
+  const eyeScale = player.id === 'p1' ? 1.28 : player.id === 'p4' ? 1.15 : 0.92;
   [-0.075, 0.075].forEach((ex) => {
-    const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.036 * eyeScale, 14, 12), whiteMat);
-    sclera.scale.set(0.95, 1.15, 0.6);
-    sclera.position.set(ex, 0.82, 0.188);
+    if (player.id === 'p4') {
+      const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.038, 14, 12), whiteMat);
+      sclera.scale.set(1.0, 1.12, 0.55);
+      sclera.position.set(ex, 0.825, 0.192);
+      g.add(sclera);
+    }
     const iris = new THREE.Mesh(new THREE.SphereGeometry(0.028 * eyeScale, 14, 12), darkMat);
-    iris.scale.set(0.95, 1.1, 0.7);
-    iris.position.set(ex, 0.82, 0.198);
-    const catchlight = new THREE.Mesh(new THREE.SphereGeometry(0.01 * eyeScale, 8, 8), whiteMat);
-    catchlight.position.set(ex - 0.01, 0.832, 0.214);
-    g.add(sclera, iris, catchlight);
+    iris.scale.set(0.92, 1.15, 0.7);
+    iris.position.set(ex, 0.822, 0.202);
+    const catchlight = new THREE.Mesh(new THREE.SphereGeometry(0.009 * eyeScale, 8, 8), whiteMat);
+    catchlight.position.set(ex - 0.009, 0.834, 0.216);
+    g.add(iris, catchlight);
   });
 
-  // Cute curved smile
-  const smile = new THREE.Mesh(
-    new THREE.TorusGeometry(0.032, 0.008, 8, 14, Math.PI),
-    new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.5 })
-  );
-  smile.rotation.x = Math.PI;
-  smile.position.set(0, 0.745, 0.205);
-  g.add(nose, cheekL, cheekR, smile);
+  // --- DISTINCT FACIAL EXPRESSIONS (Eyebrows + Mouth) matching original portraits! ---
+  if (player.id === 'p1') {
+    // 小紅帽: Fierce V-furrowed brown brows + determined little pout/frown
+    const browMat = new THREE.MeshStandardMaterial({ color: 0x3b1f0b, roughness: 0.6 });
+    [-1, 1].forEach((side) => {
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.022, 0.022), browMat);
+      brow.position.set(side * 0.075, 0.872, 0.208);
+      brow.rotation.z = -side * 0.28; // Furrowed inward V-angle!
+      g.add(brow);
+    });
+    const pout = new THREE.Mesh(
+      new THREE.TorusGeometry(0.026, 0.007, 8, 12, Math.PI),
+      new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.6 })
+    );
+    pout.position.set(0, 0.728, 0.208); // Downward frown arch!
+    g.add(pout);
+  } else if (player.id === 'p2') {
+    // 大富豪: Thick golden furrowed brows + wide-open shouting O-mouth!
+    const goldBrowMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.45 });
+    [-1, 1].forEach((side) => {
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.028, 0.024), goldBrowMat);
+      brow.position.set(side * 0.075, 0.875, 0.206);
+      brow.rotation.z = -side * 0.3;
+      g.add(brow);
+    });
+    const openMouth = new THREE.Mesh(
+      new THREE.SphereGeometry(0.042, 12, 12),
+      new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.5 })
+    );
+    openMouth.scale.set(0.95, 1.25, 0.55);
+    openMouth.position.set(0, 0.728, 0.205);
+    const tongue = new THREE.Mesh(
+      new THREE.SphereGeometry(0.024, 8, 8),
+      new THREE.MeshStandardMaterial({ color: 0xf43f5e })
+    );
+    tongue.position.set(0, 0.71, 0.214);
+    g.add(openMouth, tongue);
+  } else if (player.id === 'p3') {
+    // 大臣: Heavy stern eyebrows + serious downward frown
+    const sternBrowMat = new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.6 });
+    [-1, 1].forEach((side) => {
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.028, 0.024), sternBrowMat);
+      brow.position.set(side * 0.075, 0.872, 0.206);
+      brow.rotation.z = -side * 0.26;
+      g.add(brow);
+    });
+    const frown = new THREE.Mesh(
+      new THREE.TorusGeometry(0.03, 0.008, 8, 12, Math.PI),
+      new THREE.MeshStandardMaterial({ color: 0x78350f })
+    );
+    frown.position.set(0, 0.725, 0.208);
+    g.add(frown);
+  } else if (player.id === 'p4') {
+    // 獵人: Neat confident dark brows + warm hero smile
+    const blackBrowMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.5 });
+    [-1, 1].forEach((side) => {
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.024, 0.022), blackBrowMat);
+      brow.position.set(side * 0.075, 0.882, 0.205);
+      brow.rotation.z = side * 0.08;
+      g.add(brow);
+    });
+    const smile = new THREE.Mesh(
+      new THREE.TorusGeometry(0.04, 0.008, 8, 14, Math.PI),
+      new THREE.MeshStandardMaterial({ color: 0x9a3412 })
+    );
+    smile.rotation.x = Math.PI;
+    smile.position.set(0, 0.752, 0.206);
+    g.add(smile);
+  } else {
+    // 村長: Gentle arched white brows + warm smile under fluffy mustache/beard
+    const whiteBrowMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55 });
+    [-1, 1].forEach((side) => {
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.022, 0.022), whiteBrowMat);
+      brow.position.set(side * 0.075, 0.88, 0.205);
+      brow.rotation.z = side * 0.14;
+      g.add(brow);
+    });
+  }
 
   if (player.id === 'p1') {
-    // 小紅帽 (Hero Protagonist): Ultra-cute detailed storybook Little Red Riding Hood!
-    const redFabric = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.58 });
-    const deepRed = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.65 });
-    const creamTrim = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.75 });
-    const hairMat = new THREE.MeshStandardMaterial({ color: 0x5c2d0c, roughness: 0.6 });
+    // 小紅帽 (Matches redhood.jpg!): Charcoal dress, brown waist sash + bow, red hood & cape with neck tie, bob hair + bangs, woven basket
+    const redFabric = new THREE.MeshStandardMaterial({ color: 0xc2331d, roughness: 0.62 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: 0x5c3a1e, roughness: 0.65 });
 
-    // Layered navy-charcoal flared dress + white lace petticoat hem
+    // Dark charcoal dress (no white apron, matches original illustration!)
     const dress = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.15, 0.29, 0.5, 24),
-      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.75 })
+      new THREE.CylinderGeometry(0.155, 0.295, 0.52, 24),
+      new THREE.MeshStandardMaterial({ color: 0x2f3a3c, roughness: 0.78 })
     );
     dress.position.y = 0.37;
     dress.castShadow = true;
 
-    const petticoat = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.035, 10, 28), whiteMat);
-    petticoat.rotation.x = Math.PI / 2;
-    petticoat.position.y = 0.14;
+    // Brown waist sash + front tied ribbon bow
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.195, 0.065, 22), leatherMat);
+    belt.position.y = 0.43;
+    [-0.04, 0.04].forEach((bx, idx) => {
+      const bowLoop = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 10), leatherMat);
+      bowLoop.scale.set(1.3, 0.7, 0.6);
+      bowLoop.position.set(bx, 0.43, 0.195);
+      const ribbonTail = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.11, 0.018), leatherMat);
+      ribbonTail.position.set(bx * 0.9, 0.36, 0.2);
+      ribbonTail.rotation.z = idx === 0 ? 0.22 : -0.22;
+      g.add(bowLoop, ribbonTail);
+    });
 
-    // Cute white front apron
-    const apron = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.26, 0.36, 16, 1, false, -0.55, 1.1), whiteMat);
-    apron.position.set(0, 0.31, 0.025);
-
-    // Waist corset belt + gold buckle
-    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.19, 0.075, 22), leatherMat);
-    belt.position.y = 0.45;
-    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.055, 0.03), goldMat);
-    buckle.position.set(0, 0.45, 0.185);
-
-    // Flowing pleated red cape & collar bow
+    // Flowing red cape + red bow knot at collar
     const cape = new THREE.Mesh(
-      new THREE.ConeGeometry(0.34, 0.56, 24, 1, true, Math.PI * 0.22, Math.PI * 1.56),
-      new THREE.MeshStandardMaterial({ color: 0xdc2626, side: THREE.DoubleSide, roughness: 0.6 })
+      new THREE.ConeGeometry(0.35, 0.58, 24, 1, true, Math.PI * 0.2, Math.PI * 1.6),
+      new THREE.MeshStandardMaterial({ color: 0xc2331d, side: THREE.DoubleSide, roughness: 0.62 })
     );
     cape.position.set(0, 0.41, -0.04);
     cape.castShadow = true;
 
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.038, 12, 24), deepRed);
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.175, 0.04, 12, 24), redFabric);
     collar.rotation.x = Math.PI / 2;
     collar.position.set(0, 0.62, -0.01);
 
-    // Cute bow ribbon at chest
-    [-0.045, 0.045].forEach((bx, idx) => {
-      const bowWing = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.07, 8), goldMat);
-      bowWing.rotation.z = idx === 0 ? -Math.PI / 2 : Math.PI / 2;
-      bowWing.position.set(bx, 0.59, 0.17);
-      g.add(bowWing);
+    const neckKnot = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 10), redFabric);
+    neckKnot.position.set(0, 0.60, 0.18);
+    [-0.055, 0.055].forEach((bx, idx) => {
+      const tie = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.09, 10), redFabric);
+      tie.rotation.z = idx === 0 ? -1.1 : 1.1;
+      tie.position.set(bx, 0.58, 0.175);
+      g.add(tie);
     });
 
-    // High-poly rounded Red Hood covering top & back ONLY (face stays 100% open & skin-colored!)
+    // Red Hood covering top & back ONLY (skin face completely clear!)
     const hood = new THREE.Mesh(
-      new THREE.SphereGeometry(0.255, 24, 20, 0, Math.PI * 2, 0, Math.PI * 0.54),
+      new THREE.SphereGeometry(0.265, 24, 20, 0, Math.PI * 2, 0, Math.PI * 0.54),
       redFabric
     );
     hood.position.set(0, 0.81, -0.055);
     hood.rotation.x = -0.62;
     hood.castShadow = true;
 
-    const hoodTrim = new THREE.Mesh(new THREE.TorusGeometry(0.225, 0.024, 10, 24), creamTrim);
-    hoodTrim.position.set(0, 0.83, 0.015);
-    hoodTrim.rotation.x = 0.22;
-
-    // Cute chestnut bangs high on forehead + twin side hair locks & braided tails with red ribbons
-    const bangs = new THREE.Mesh(new THREE.SphereGeometry(0.218, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.34), hairMat);
+    // Bob-cut chestnut hair + jagged bangs framing cheeks (matching redhood.jpg!)
+    const bangs = new THREE.Mesh(new THREE.SphereGeometry(0.222, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.34), hairMat);
     bangs.position.set(0, 0.86, 0.02);
     bangs.rotation.x = 0.12;
-
     [-1, 1].forEach((side) => {
-      const sideLock = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 12), hairMat);
-      sideLock.scale.set(0.85, 1.4, 0.9);
-      sideLock.position.set(side * 0.165, 0.76, 0.09);
-
-      const braid = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.028, 0.22, 12), hairMat);
-      braid.position.set(side * 0.175, 0.62, 0.08);
-      braid.rotation.z = side * 0.18;
-
-      const ribbon = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 10), redFabric);
-      ribbon.position.set(side * 0.19, 0.52, 0.08);
-      g.add(sideLock, braid, ribbon);
+      const bobSide = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.052, 0.22, 12), hairMat);
+      bobSide.position.set(side * 0.172, 0.74, 0.04);
+      bobSide.rotation.z = side * 0.12;
+      g.add(bobSide);
     });
 
-    // Detailed Woven Picnic Basket with Checkered Cloth & Two Shiny Apples
+    // Woven Wicker Basket held in left hand (+X)
     const basket = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.125, 0.09, 0.16, 16),
+      new THREE.CylinderGeometry(0.13, 0.095, 0.15, 16),
       new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.85 })
     );
-    basket.position.set(0.31, 0.28, 0.1);
+    basket.position.set(0.31, 0.25, 0.08);
     basket.castShadow = true;
-    const basketRim = new THREE.Mesh(new THREE.TorusGeometry(0.122, 0.018, 10, 18), leatherMat);
+    const basketRim = new THREE.Mesh(new THREE.TorusGeometry(0.128, 0.018, 10, 18), leatherMat);
     basketRim.rotation.x = Math.PI / 2;
-    basketRim.position.set(0.31, 0.36, 0.1);
-    const cloth = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.03, 14), whiteMat);
-    cloth.position.set(0.31, 0.35, 0.1);
-    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.016, 8, 16, Math.PI), leatherMat);
-    handle.position.set(0.31, 0.36, 0.1);
-
-    const appleMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.3 });
-    const leafMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.6 });
-    [
-      [0.28, 0.39, 0.08],
-      [0.34, 0.38, 0.13],
-    ].forEach(([ax, ay, az]) => {
-      const app = new THREE.Mesh(new THREE.SphereGeometry(0.044, 12, 12), appleMat);
-      app.position.set(ax, ay, az);
-      const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.012, 0.018), leafMat);
-      leaf.position.set(ax + 0.015, ay + 0.042, az);
-      g.add(app, leaf);
-    });
-
-    g.add(dress, petticoat, apron, belt, buckle, cape, collar, hood, hoodTrim, bangs, basket, basketRim, cloth, handle);
+    basketRim.position.set(0.31, 0.325, 0.08);
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.098, 0.016, 8, 16, Math.PI), leatherMat);
+    handle.position.set(0.31, 0.33, 0.08);
+    g.add(dress, belt, cape, collar, neckKnot, hood, bangs, basket, basketRim, handle);
   } else if (player.id === 'p2') {
-    // 大富豪: Detailed Royal Coat with White Fur Collar, Jeweled Crown & Ledger
+    // 大富豪 (Matches tycoon.jpg!): Blue coat with gold trim & buttons, red cape with gold collar clasp, blonde quiff, 3-prong gold crown, TRADING book
     const suit = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.21, 0.28, 0.52, 22),
+      new THREE.CylinderGeometry(0.21, 0.285, 0.52, 22),
       new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.6 })
     );
     suit.position.y = 0.37;
     suit.castShadow = true;
-    const furCollar = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.042, 10, 22), whiteMat);
-    furCollar.rotation.x = Math.PI / 2;
-    furCollar.position.y = 0.62;
+
+    // Gold vertical placket & buttons
+    const placket = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.44, 0.03), goldMat);
+    placket.position.set(0, 0.36, 0.24);
+    [0.52, 0.44].forEach((by) => {
+      const btn = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 10), goldMat);
+      btn.position.set(0.04, by, 0.245);
+      g.add(btn);
+    });
+
     const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.255, 0.075, 22), leatherMat);
-    belt.position.y = 0.35;
+    belt.position.y = 0.34;
     const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.085, 0.045), goldMat);
-    buckle.position.set(0, 0.35, 0.245);
+    buckle.position.set(0, 0.34, 0.25);
+
     const cape = new THREE.Mesh(
-      new THREE.ConeGeometry(0.32, 0.54, 18, 1, true, Math.PI * 0.3, Math.PI * 1.4),
+      new THREE.ConeGeometry(0.34, 0.56, 20, 1, true, Math.PI * 0.25, Math.PI * 1.5),
       new THREE.MeshStandardMaterial({ color: 0xdc2626, side: THREE.DoubleSide, roughness: 0.65 })
     );
     cape.position.set(0, 0.4, -0.05);
+    const goldClasp = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.016, 8, 14, Math.PI), goldMat);
+    goldClasp.rotation.x = Math.PI;
+    goldClasp.position.set(0, 0.6, 0.2);
+
+    // Blonde quiff hair
+    const blondeMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.42 });
     const quiff = new THREE.Mesh(
-      new THREE.SphereGeometry(0.21, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.45),
-      new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 })
+      new THREE.SphereGeometry(0.22, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.45),
+      blondeMat
     );
-    quiff.position.set(0, 0.87, 0.02);
+    quiff.position.set(0, 0.87, 0.03);
     quiff.rotation.x = -0.18;
+    const waveFront = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 12), blondeMat);
+    waveFront.scale.set(1.5, 0.72, 1.1);
+    waveFront.position.set(-0.04, 0.96, 0.14);
+
+    // 3-prong gold crown with gold ball tips
     const crownBase = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.135, 0.12, 16), goldMat);
-    crownBase.position.y = 1.04;
-    [-0.1, 0, 0.1].forEach((px, idx) => {
-      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.12, 10), goldMat);
-      tip.position.set(px, 1.14, idx === 1 ? 0.06 : -0.02);
-      const jewel = new THREE.Mesh(
-        new THREE.SphereGeometry(0.025, 8, 8),
-        new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x991b1b })
-      );
-      jewel.position.set(px, 1.2, idx === 1 ? 0.06 : -0.02);
-      g.add(tip, jewel);
+    crownBase.position.y = 1.05;
+    [-0.105, 0, 0.105].forEach((px, idx) => {
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.12, 10), goldMat);
+      tip.position.set(px, 1.15, idx === 1 ? 0.05 : -0.02);
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 10), goldMat);
+      ball.position.set(px, 1.21, idx === 1 ? 0.05 : -0.02);
+      g.add(tip, ball);
     });
+
+    // TRADING book in left hand
     const book = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.25, 0.19), leatherMat);
-    book.position.set(0.29, 0.43, 0.14);
-    const bookGold = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.06, 0.15), goldMat);
-    bookGold.position.set(0.29, 0.45, 0.14);
-    g.add(suit, furCollar, belt, buckle, cape, quiff, crownBase, book, bookGold);
+    book.position.set(0.29, 0.4, 0.14);
+    const bookGold = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.05, 0.14), goldMat);
+    bookGold.position.set(0.29, 0.43, 0.14);
+    g.add(suit, placket, belt, buckle, cape, goldClasp, quiff, waveFront, crownBase, book, bookGold);
   } else if (player.id === 'p3') {
-    // 大臣: Ornate Robe, Gold Sash, Crimson Cape, Jeweled Miter Hat & Scroll
+    // 大臣 (Matches minister.jpg!): Brown robe + dark sash, red cape with round gold clasp, tall gold cylindrical hat with top knob, golden scroll
     const robe = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.19, 0.28, 0.54, 22),
-      new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.72 })
+      new THREE.CylinderGeometry(0.19, 0.285, 0.54, 22),
+      new THREE.MeshStandardMaterial({ color: 0x6b3818, roughness: 0.74 })
     );
     robe.position.y = 0.37;
     robe.castShadow = true;
-    const sash = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.22, 0.08, 22), goldMat);
-    sash.position.y = 0.42;
+    const sash = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.215, 0.225, 0.075, 22),
+      new THREE.MeshStandardMaterial({ color: 0x3b1f0b, roughness: 0.8 })
+    );
+    sash.position.y = 0.4;
     const cape = new THREE.Mesh(
-      new THREE.ConeGeometry(0.32, 0.54, 18, 1, true, Math.PI * 0.3, Math.PI * 1.4),
+      new THREE.ConeGeometry(0.34, 0.56, 20, 1, true, Math.PI * 0.25, Math.PI * 1.5),
       new THREE.MeshStandardMaterial({ color: 0xb91c1c, side: THREE.DoubleSide, roughness: 0.65 })
     );
     cape.position.set(0, 0.4, -0.05);
-    const clasp = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 12), goldMat);
-    clasp.position.set(0, 0.59, 0.19);
+    const clasp = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 12), goldMat);
+    clasp.position.set(0, 0.59, 0.195);
+
+    // Dark brown hair at sides/back + tall gold cylindrical hat
+    const sideHair = new THREE.Mesh(
+      new THREE.SphereGeometry(0.225, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.5),
+      new THREE.MeshStandardMaterial({ color: 0x3b1f0b, roughness: 0.7 })
+    );
+    sideHair.position.set(0, 0.82, -0.04);
+    sideHair.rotation.x = -0.5;
+
     const hat = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.17, 0.19, 0.22, 20),
+      new THREE.CylinderGeometry(0.175, 0.19, 0.22, 20),
       new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.45 })
     );
     hat.position.y = 1.03;
-    const hatBand = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.022, 8, 22), goldMat);
+    const hatBand = new THREE.Mesh(new THREE.TorusGeometry(0.186, 0.022, 8, 22), goldMat);
     hatBand.rotation.x = Math.PI / 2;
     hatBand.position.y = 0.94;
-    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 12), goldMat);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 12), goldMat);
     knob.position.y = 1.17;
-    const scroll = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.32, 12), goldMat);
-    scroll.position.set(-0.28, 0.47, 0.14);
+    const scroll = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.34, 12), goldMat);
+    scroll.position.set(-0.28, 0.47, 0.15);
     scroll.rotation.z = 0.35;
-    g.add(robe, sash, cape, clasp, hat, hatBand, knob, scroll);
+    g.add(robe, sash, cape, clasp, sideHair, hat, hatBand, knob, scroll);
   } else if (player.id === 'p4') {
-    // 獵人: Ranger Tunic, Cross-Straps, Feathered Hat, Quiver with Arrows & Bow
+    // 獵人 (Matches hunter.jpg!): Green tunic + capelet, cross-straps with silver buckle, black messy hair, feathered hat, quiver, bow & silver dagger
     const tunic = new THREE.Mesh(
       new THREE.CylinderGeometry(0.18, 0.27, 0.52, 22),
       new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.72 })
     );
     tunic.position.y = 0.37;
     tunic.castShadow = true;
+
+    // Cross-straps + waist belt with silver buckle
+    [-0.55, 0.55].forEach((tilt) => {
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.34, 0.36), leatherMat);
+      strap.position.set(0, 0.49, 0.01);
+      strap.rotation.z = tilt;
+      g.add(strap);
+    });
     const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.225, 0.075, 22), leatherMat);
     belt.position.y = 0.35;
+    const silverBuckle = new THREE.Mesh(
+      new THREE.BoxGeometry(0.075, 0.07, 0.04),
+      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.8, roughness: 0.2 })
+    );
+    silverBuckle.position.set(0, 0.35, 0.225);
+
+    // Green cape
+    const cape = new THREE.Mesh(
+      new THREE.ConeGeometry(0.33, 0.54, 18, 1, true, Math.PI * 0.3, Math.PI * 1.4),
+      new THREE.MeshStandardMaterial({ color: 0x166534, side: THREE.DoubleSide, roughness: 0.7 })
+    );
+    cape.position.set(0, 0.4, -0.05);
+
+    // Messy black hair peeking under hat
+    const blackHair = new THREE.Mesh(
+      new THREE.SphereGeometry(0.225, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.45),
+      new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.6 })
+    );
+    blackHair.position.set(0, 0.86, 0.01);
+
     const brim = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.31, 0.31, 0.04, 24),
+      new THREE.CylinderGeometry(0.32, 0.32, 0.04, 24),
       new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.68 })
     );
     brim.position.y = 0.96;
@@ -867,12 +999,15 @@ export function buildPlayerMesh(player: Player): THREE.Group {
       new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.68 })
     );
     crown.position.y = 1.08;
+    const hatBand = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.205, 0.05, 18), leatherMat);
+    hatBand.position.y = 0.99;
     const feather = new THREE.Mesh(
-      new THREE.ConeGeometry(0.032, 0.25, 8),
+      new THREE.ConeGeometry(0.032, 0.26, 8),
       new THREE.MeshStandardMaterial({ color: 0xfef3c7 })
     );
-    feather.position.set(0.16, 1.12, 0);
+    feather.position.set(0.17, 1.12, 0);
     feather.rotation.z = -0.5;
+
     const quiver = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.38, 12), leatherMat);
     quiver.position.set(-0.14, 0.6, -0.21);
     quiver.rotation.z = 0.35;
@@ -880,14 +1015,14 @@ export function buildPlayerMesh(player: Player): THREE.Group {
     bow.position.set(0.28, 0.45, 0.12);
     bow.rotation.z = -Math.PI / 2;
     const dagger = new THREE.Mesh(
-      new THREE.ConeGeometry(0.036, 0.23, 8),
+      new THREE.ConeGeometry(0.038, 0.24, 8),
       new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.18 })
     );
     dagger.position.set(-0.28, 0.36, 0.14);
     dagger.rotation.x = Math.PI / 2;
-    g.add(tunic, belt, brim, crown, feather, quiver, bow, dagger);
+    g.add(tunic, belt, silverBuckle, cape, blackHair, brim, crown, hatBand, feather, quiver, bow, dagger);
   } else {
-    // 村長: Light-blue Shirt, Cream Apron, Sculpted White Hair/Beard, Round Glasses, Sketchbook & Pencil
+    // 村長 (Hayao Miyazaki Prototype): Light-blue collared shirt, cream apron, sculpted white hair/mustache/beard, round black glasses, sketchbook & pencil
     const shirt = new THREE.Mesh(
       new THREE.CylinderGeometry(0.18, 0.265, 0.52, 22),
       new THREE.MeshStandardMaterial({ color: 0x60a5fa, roughness: 0.72 })

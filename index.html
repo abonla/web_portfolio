@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-TW" class="lang-zh">
 
 <head>
   <meta charset="UTF-8">
@@ -11,7 +11,7 @@
   <meta property="og:description" content="一個熱愛學習的中年大叔，從事新聞工作十餘年，興趣是武術和影像創作，這是我的作品集網站，包括平面設計、網頁製作、攝影剪接、插畫，和過去採訪的新聞剪報。">
   <meta property="og:url" content="https://abonla.github.io/web_portfolio/">
   <meta property="og:site_name" content="程正邦作品集">
-  <meta property="og:image" content="images/web02.png">
+  <meta property="og:image" content="https://abonla.github.io/web_portfolio/images/web02.png">
   <meta property="og:image:alt" content="程正邦作品集網站縮圖">
   <meta property="og:image:type" content="image/png">
 
@@ -97,7 +97,14 @@
         <li><a id="photo" data-filter=".photo" href="javascript:;"><span class="lang-zh">攝影</span><span class="lang-en">PHOTO</span></a></li>
         <li><a id="video" data-filter=".video" href="javascript:;"><span class="lang-zh">影片</span><span class="lang-en">VIDEO</span></a></li>
         <li><a id="web" data-filter=".web" href="javascript:;"><span class="lang-zh">網頁</span><span class="lang-en">WEB</span></a></li>
-        <li><a id="three" data-filter=".three" href="javascript:;"><span class="lang-zh">3D</span><span class="lang-en">3D</span></a></li>
+        <li><a id="three" data-filter=".three" href="javascript:;"><span class="lang-zh">3D</span><span class="lang-en">3D</span></a>
+          <ul id="submenu">
+            <li><a data-filter=".bear3d" data-fullbleed="true" href="javascript:;"><span class="lang-zh">熊出沒</span><span class="lang-en">Bear Game</span></a></li>
+            <li><a data-filter=".typhoon3d" data-fullbleed="true" href="javascript:;"><span class="lang-zh">颱風動態</span><span class="lang-en">Typhoon 3D</span></a></li>
+            <li><a data-filter=".tcg3d" data-fullbleed="true" href="javascript:;"><span class="lang-zh">閃卡</span><span class="lang-en">3D Holo Card</span></a></li>
+            <li><a data-filter=".mascot3d" data-fullbleed="true" href="javascript:;"><span class="lang-zh">吉祥物熊</span><span class="lang-en">Mascot Bear</span></a></li>
+          </ul>
+        </li>
         <li><a id="news" data-filter=".news" href="javascript:;"><span class="lang-zh">新聞</span><span class="lang-en">NEWS</span></a></li>
         <li><a id="me" data-filter=".bio" href="javascript:;"><span class="lang-zh">關於</span><span class="lang-en">ABOUT</span></a></li>
       </ul>
@@ -105,7 +112,86 @@
     <button id="lang-toggle" onclick="setLang(document.documentElement.classList.contains('lang-en')?'zh':'en')" title="Switch language">EN</button>
   </header>
 
+  <!-- Hero 首屏定位與精選作品（Case Studies） -->
+  <section id="portfolio-hero">
+    <div class="hero-inner">
+      <div class="hero-badge">
+        <span class="lang-zh">資深新聞主編 × 輔大應美 × 3D 互動與 AI 視覺創作者</span>
+        <span class="lang-en">Senior News Editor × Applied Arts × 3D Interactive &amp; AI Creator</span>
+      </div>
+      <h2 class="hero-headline">
+        <span class="lang-zh">將新聞敘事、設計美學與 3D 互動網頁融合為體驗</span>
+        <span class="lang-en">Blending Journalism, Visual Design &amp; Interactive 3D Web Experiences</span>
+      </h2>
+      <p class="hero-desc">
+        <span class="lang-zh">橫跨平面 CIS、插畫攝影與 Three.js / React 互動開發，精選四項可即時操作的 3D 代表作，歡迎點擊體驗或瀏覽下方完整作品牆。</span>
+        <span class="lang-en">Spanning branding, illustration, photography, and Three.js / React interactive web development. Explore featured 3D works below or browse the full gallery.</span>
+      </p>
+      <div class="hero-actions">
+        <a href="javascript:;" class="hero-btn hero-btn-primary js-hero-filter" data-filter=".three">
+          <i class="fa fa-cube" aria-hidden="true"></i>
+          <span class="lang-zh">瀏覽全部 3D 互動</span><span class="lang-en">Explore 3D Works</span>
+        </a>
+        <a href="2026程正邦作品集.pdf" download="2026程正邦作品集.pdf" class="hero-btn hero-btn-outline">
+          <i class="fa fa-download" aria-hidden="true"></i>
+          <span class="lang-zh">下載 2026 作品集 PDF</span><span class="lang-en">Download 2026 PDF</span>
+        </a>
+        <a href="javascript:;" class="hero-btn hero-btn-ghost js-hero-filter" data-filter=".bio">
+          <i class="fa fa-user" aria-hidden="true"></i>
+          <span class="lang-zh">關於我與經歷</span><span class="lang-en">About &amp; Resume</span>
+        </a>
+      </div>
+
+      <div class="featured-grid">
+        <article class="featured-card js-featured-launch" data-filter=".bear3d" data-fullbleed="true">
+          <img class="featured-thumb" src="images/3d-thumbs/bear-game.png" alt="熊出沒：果園驚魂 3D" loading="lazy" />
+          <div class="featured-tag">Three.js · React · AI</div>
+          <h3><span class="lang-zh">熊出沒：果園驚魂 3D</span><span class="lang-en">Bear Alert: Orchard 3D</span></h3>
+          <p class="featured-meta">
+            <span class="lang-zh">日本熊害議題桌遊化｜天空之城浮空島、12回合日夜與撲克抽牌對戰</span>
+            <span class="lang-en">Survival board game with Laputa 3D island, day/night cycle &amp; card draw flow</span>
+          </p>
+          <span class="featured-cta"><span class="lang-zh">全版試玩 ↗</span><span class="lang-en">Play Fullscreen ↗</span></span>
+        </article>
+        <article class="featured-card js-featured-launch" data-filter=".typhoon3d" data-fullbleed="true">
+          <img class="featured-thumb" src="images/3d-thumbs/typhoon.png" alt="颱風動態 3D 工作台" loading="lazy" />
+          <div class="featured-tag">3D · 氣象視覺化</div>
+          <h3><span class="lang-zh">颱風動態 3D 工作台</span><span class="lang-en">Typhoon 3D Workbench</span></h3>
+          <p class="featured-meta">
+            <span class="lang-zh">新聞圖表互動化｜3D 地形風場與路徑模擬，直覺解析颱風對台灣影響</span>
+            <span class="lang-en">Interactive 3D weather terrain &amp; storm track visualization for journalism</span>
+          </p>
+          <span class="featured-cta"><span class="lang-zh">全版體驗 ↗</span><span class="lang-en">Launch 3D ↗</span></span>
+        </article>
+        <article class="featured-card js-featured-launch" data-filter=".mascot3d" data-fullbleed="true">
+          <img class="featured-thumb" src="images/3d-thumbs/lucky-charm.png" alt="幸運物物語：吉祥物熊" loading="lazy" />
+          <div class="featured-tag">Three.js · GSAP · Web Audio</div>
+          <h3><span class="lang-zh">幸運物物語：吉祥物熊</span><span class="lang-en">Lucky Charm: Bear 3D</span></h3>
+          <p class="featured-meta">
+            <span class="lang-zh">低面數療癒互動｜眼神追蹤、餵食動畫、彩花粒子與每日幸運籤</span>
+            <span class="lang-en">Low-poly interactive mascot with gaze tracking, feeding &amp; fortune draw</span>
+          </p>
+          <span class="featured-cta"><span class="lang-zh">全版互動 ↗</span><span class="lang-en">Interact ↗</span></span>
+        </article>
+        <article class="featured-card js-featured-launch" data-filter=".tcg3d" data-fullbleed="true">
+          <img class="featured-thumb" src="images/3d-thumbs/tcg-card.png" alt="3D 雷射閃卡展示" loading="lazy" />
+          <div class="featured-tag">WebGL · Shader / 雷射光效</div>
+          <h3><span class="lang-zh">3D 雷射閃卡展示</span><span class="lang-en">3D Holographic TCG Card</span></h3>
+          <p class="featured-meta">
+            <span class="lang-zh">平面插畫立體化｜隨視角變化的雷射全像光澤與雙面卡牌翻轉質感</span>
+            <span class="lang-en">Interactive holographic foil shader &amp; dual-sided trading card showcase</span>
+          </p>
+          <span class="featured-cta"><span class="lang-zh">全版賞析 ↗</span><span class="lang-en">Inspect Card ↗</span></span>
+        </article>
+      </div>
+    </div>
+  </section>
+
   <div class="portfolio-content">
+    <button id="three-back-btn" type="button" class="three-back-btn">
+      <i class="fa fa-arrow-left" aria-hidden="true"></i>
+      <span class="lang-zh">返回 3D 預覽</span><span class="lang-en">Back to 3D Grid</span>
+    </button>
     <div class="grid">
       <div class="grid-sizer"></div>
       <div class="gutter-sizer"></div>
@@ -496,8 +582,8 @@
       <div class="grid-item painter digital">
         <a href="images/冰封暢爽_舉杯台啤的痛快時刻.jpg" data-fancybox="" data-caption="輔大應美系的數位影像處理作業。我應用課堂所學的冰磚合成技巧，將台啤經典的瓶裝與罐裝形象封存於晶瑩剔透的冰塊之中，背景搭配與好友舉杯對飲、泡沫噴濺的動態瞬間，營造出熱鬧歡騰的聚會氛圍，展現出台灣在地生活最純粹的情感連結。" data-caption-en="This was a digital image processing assignment from the Department of Applied Arts at Fu Jen Catholic University. I used the ice block compositing technique I learned in class to preserve the classic bottle and can images of Taiwan Beer within crystal-clear ice blocks. The background was set with dynamic moments of friends raising their glasses and the foam splashing, creating a lively and joyful party atmosphere that showcases the purest emotional connection to local life in Taiwan." data-title-zh="" data-title-en=""><img loading="lazy" decoding="async" src="images/冰封暢爽_舉杯台啤的痛快時刻m.jpg" /></a>
       </div>
-      <div class="grid-item cis8 web painter digital">
-        <a href="images/警鐘長鳴_生存桌遊_熊出沒_-1776706596064.jpg" data-fancybox="" data-caption="輔大應美系的設計基礎作業。我以近年日本頻傳的「熊攻擊事件」為靈感，設計了這款生存對抗桌遊。玩家從右下角的營帳區出發，前往果園採集蘋果以獲取積分；然而，潛伏在左下角深山洞穴裡的熊會隨機出沒覓食，一旦遇到人類便會發起攻擊。玩家必須前往地圖中央的鐘樓，透過搖鈴警告村民，方能化解危機。此外，地圖中還隱藏了隨機尋寶的趣味要素，將真實社會議題轉化為具備冒險感與策略深度的遊戲體驗。" data-caption-en="This is a design fundamentals assignment from the Department of Applied Arts at Fu Jen Catholic University. Inspired by the frequent bear attacks in Japan in recent years, I designed this survival-themed board game. Players start from the camp area in the lower right corner and head to an orchard to collect apples and earn points. However, bears lurking in the deep mountain caves in the lower left corner will randomly appear to hunt, attacking any humans they encounter. Players must reach the clock tower in the center of the map and ring the bell to warn the villagers and avert the crisis. Furthermore, the map also hides elements of random treasure hunts, transforming real-world social issues into a game experience with both adventure and strategic depth." data-title-zh="生存桌遊《熊出沒》" data-title-en="Survival board game &quot;Boonie Bears&quot;" data-link-url="bear-game/index.html"><img loading="lazy" decoding="async" src="images/警鐘長鳴_生存桌遊_熊出沒_-1776706596064m.jpg" /></a>
+      <div class="grid-item cis8 painter digital">
+        <a href="images/警鐘長鳴_生存桌遊_熊出沒_-1776706596064.jpg" data-fancybox="" data-caption="輔大應美系的設計基礎作業。我以近年日本頻傳的「熊攻擊事件」為靈感，設計了這款生存對抗桌遊。玩家從右下角的營帳區出發，前往果園採集蘋果以獲取積分；然而，潛伏在左下角深山洞穴裡的熊會隨機出沒覓食，一旦遇到人類便會發起攻擊。玩家必須前往地圖中央的鐘樓，透過搖鈴警告村民，方能化解危機。此外，地圖中還隱藏了隨機尋寶的趣味要素，將真實社會議題轉化為具備冒險感與策略深度的遊戲體驗。" data-caption-en="This is a design fundamentals assignment from the Department of Applied Arts at Fu Jen Catholic University. Inspired by the frequent bear attacks in Japan in recent years, I designed this survival-themed board game. Players start from the camp area in the lower right corner and head to an orchard to collect apples and earn points. However, bears lurking in the deep mountain caves in the lower left corner will randomly appear to hunt, attacking any humans they encounter. Players must reach the clock tower in the center of the map and ring the bell to warn the villagers and avert the crisis. Furthermore, the map also hides elements of random treasure hunts, transforming real-world social issues into a game experience with both adventure and strategic depth." data-title-zh="生存桌遊《熊出沒》" data-title-en="Survival board game &quot;Boonie Bears&quot;" data-link-url="bear-game/index.html?from=portfolio"><img loading="lazy" decoding="async" src="images/警鐘長鳴_生存桌遊_熊出沒_-1776706596064m.jpg" /></a>
       </div>
       <div class="grid-item cis8 painter digital">
         <a href="images/_熊出沒_遊戲角色_小紅帽.jpg" data-fancybox="" data-caption="以日本首相高市早苗為圓形，搭配小紅帽的童話故事造型，提著籃子去果園採蘋果，遇到熊攻擊，如何提防摘蘋果的大人爾虞我詐並合作抗熊，考驗著小紅帽的智慧。" data-caption-en="The illustration features Japanese Prime Minister Sanae Takaichi in a circular shape, paired with a fairytale costume of Little Red Riding Hood. She is carrying a basket to pick apples in an orchard when she encounters a bear attack. How can she avoid the adults picking apples and cooperate to fight off the bear? This tests Little Red Riding Hood's wisdom." data-title-zh="《熊出沒》遊戲角色_小紅帽" data-title-en="Little Red Riding Hood, a character from the &quot;Boonie Bears&quot; game."><img loading="lazy" decoding="async" src="images/_熊出沒_遊戲角色_小紅帽m.jpg" /></a>
@@ -1267,27 +1353,29 @@ When I first listened to Jen-Hsun Huang’s interview, I thought “suffer” an
       <div class="grid-item news">
         <a href="images/2.jpg" data-fancybox="news" data-caption="新聞剪報" data-caption-en="" data-title-zh="" data-title-en=""><img loading="lazy" decoding="async" src="images/2m.jpg" /></a>
       </div>
+      <!-- 熊出沒：果園驚魂 3D 生存桌遊 -->
+      <div class="grid-item three bear3d web grid-item--width4" data-three-filter=".bear3d" data-three-src="bear-game/index.html?embed=1" data-three-thumb="images/3d-thumbs/bear-game.png" data-three-title="熊出沒：果園驚魂 3D 生存桌遊" data-three-title-en="Bear Alert: Orchard Horror 3D" data-three-tech="Three.js · React · Web Audio">
+      </div>
       <!-- 颱風對台灣影響：原理 3D / 向量互動視覺化工作台 -->
-      <div class="grid-item three web grid-item--width4">
-        <iframe src="typhoon-workbench/index.html" frameborder="0" title="颱風對台灣影響：原理 3D / 向量互動視覺化工作台"></iframe>
+      <div class="grid-item three typhoon3d web grid-item--width4" data-three-filter=".typhoon3d" data-three-src="typhoon-workbench/index.html" data-three-thumb="images/3d-thumbs/typhoon.png" data-three-title="颱風動態 3D 視覺化工作台" data-three-title-en="Typhoon 3D Workbench" data-three-tech="Three.js · 氣象視覺化">
       </div>
-      <div class="grid-item three grid-item--width4">
-        <iframe src="model/doll.html" frameborder="0"></iframe>
+      <!-- 3D 閃卡展示 (TCG Card) -->
+      <div class="grid-item three tcg3d web grid-item--width4" data-three-filter=".tcg3d" data-three-src="tcg-card/index.html" data-three-thumb="images/3d-thumbs/tcg-card.png" data-three-title="3D 雷射閃卡展示" data-three-title-en="3D Holographic TCG Card" data-three-tech="3D CSS / Holographic Foil">
       </div>
-      <div class="grid-item three grid-item--width4">
-        <iframe src="model/island.html" frameborder="0"></iframe>
+      <!-- 3D 吉祥物熊御守 (Lucky Charm) -->
+      <div class="grid-item three mascot3d web grid-item--width4" data-three-filter=".mascot3d" data-three-src="lucky-charm/index.html" data-three-thumb="images/3d-thumbs/lucky-charm.png" data-three-title="幸運物物語・吉祥物熊 3D" data-three-title-en="Lucky Charm Bear 3D" data-three-tech="Three.js · GSAP · Web Audio">
       </div>
-      <div class="grid-item three grid-item--width4">
-        <iframe src="model/tower.html" frameborder="0"></iframe>
+      <div class="grid-item three three-m1 grid-item--width4" data-three-filter=".three-m1" data-three-src="model/doll.html" data-three-thumb="images/3d-thumbs/doll.png" data-three-title="3D 角色模型：公仔" data-three-title-en="3D Model: Doll" data-three-tech="3D Model Viewer">
       </div>
-      <div class="grid-item three grid-item--width4">
-        <iframe src="model/girl.html" frameborder="0"></iframe>
+      <div class="grid-item three three-m2 grid-item--width4" data-three-filter=".three-m2" data-three-src="model/island.html" data-three-thumb="images/3d-thumbs/island.png" data-three-title="3D 場景模型：島嶼" data-three-title-en="3D Model: Island" data-three-tech="3D Model Viewer">
       </div>
-      <div class="grid-item three grid-item--width4">
-        <iframe src="model/soldier.html" frameborder="0"></iframe>
+      <div class="grid-item three three-m3 grid-item--width4" data-three-filter=".three-m3" data-three-src="model/tower.html" data-three-thumb="images/3d-thumbs/tower.png" data-three-title="3D 建築模型：高塔" data-three-title-en="3D Model: Tower" data-three-tech="3D Model Viewer">
       </div>
-      <div class="grid-item three grid-item--width4">
-        <iframe src="model/wall.html" frameborder="0"></iframe>
+      <div class="grid-item three three-m4 grid-item--width4" data-three-filter=".three-m4" data-three-src="model/girl.html" data-three-thumb="images/3d-thumbs/girl.png" data-three-title="3D 角色模型：少女" data-three-title-en="3D Model: Girl" data-three-tech="3D Model Viewer">
+      </div>
+      <div class="grid-item three three-m5 grid-item--width4" data-three-filter=".three-m5" data-three-src="model/soldier.html" data-three-thumb="images/3d-thumbs/soldier.png" data-three-title="3D 角色模型：士兵" data-three-title-en="3D Model: Soldier" data-three-tech="3D Model Viewer">
+      </div>
+      <div class="grid-item three three-m6 grid-item--width4" data-three-filter=".three-m6" data-three-src="model/wall.html" data-three-thumb="images/3d-thumbs/wall.png" data-three-title="3D 場景模型：城牆" data-three-title-en="3D Model: Wall" data-three-tech="3D Model Viewer">
       </div>
       <div class="grid-item me grid-item--width2 bio">
         <div class="info animate__animated animate__tada">
@@ -1296,17 +1384,20 @@ When I first listened to Jen-Hsun Huang’s interview, I thought “suffer” an
           <ul>
             <li><i class="fa fa-id-card-o" aria-hidden="true"></i>&nbsp;<span class="lang-zh">三立新聞網 編輯組副組長</span><span class="lang-en">Deputy Editor, SET News</span></li>
             <li><i class="fa fa-graduation-cap" aria-hidden="true"></i>&nbsp;<span class="lang-zh">輔仁大學大傳所、銘傳大學大傳系、復興商工美工科</span><span class="lang-en">Graduate Institute of Mass Communication, Fu Jen Catholic University</span></li>
-            <li>&nbsp;<i class="fa fa-phone" aria-hidden="true"></i>&nbsp;&nbsp;<a href="tel:+886-0905579995">0905579995</a></li>
             <li><i class="fa fa-envelope-o" aria-hidden="true"></i>&nbsp;&nbsp;<a href="mailto:abon8820@gmail.com">abon8820@gmail.com</a></li>
           </ul>
-          <h2><span class="lang-zh">【技能】</span><span class="lang-en">Skills</span></h2>
-          <table><tr><td><span class="lang-zh">採訪寫作</span><span class="lang-en">Interview and writing</span></td><td>⭐⭐⭐⭐</td></tr>
-            <tr><td><span class="lang-zh">新聞攝影</span><span class="lang-en">News photography</span></td><td>⭐⭐⭐⭐⭐</td></tr>
-            <tr><td><span class="lang-zh">手繪能力</span><span class="lang-en">Hand drawing</span></td><td>⭐⭐⭐</td></tr>
-            <tr><td><span class="lang-zh">平面設計</span><span class="lang-en">Graphic design</span></td><td>⭐⭐</td></tr>
-            <tr><td><span class="lang-zh">網頁製作</span><span class="lang-en">Web design</span></td><td>⭐⭐</td></tr>
-            <tr><td><span class="lang-zh">剪接特效</span><span class="lang-en">Video editing and effects</span></td><td>⭐⭐⭐</td></tr>
-            <tr><td><span class="lang-zh">3D動畫</span><span class="lang-en">3D animation</span></td><td>⭐</td></tr></table>
+          <h2><span class="lang-zh">【專業技能】</span><span class="lang-en">Core Skills</span></h2>
+          <div class="skill-tags-wrap">
+            <span class="skill-tag skill-tag-tech">Three.js / WebGL 3D</span>
+            <span class="skill-tag skill-tag-tech">React / TypeScript</span>
+            <span class="skill-tag skill-tag-tech">HTML / CSS / JS</span>
+            <span class="skill-tag skill-tag-tech"><span class="lang-zh">AI 輔助開發與設計</span><span class="lang-en">AI-Assisted Dev &amp; Design</span></span>
+            <span class="skill-tag skill-tag-design"><span class="lang-zh">CIS 品牌識別設計</span><span class="lang-en">Brand Identity (CIS)</span></span>
+            <span class="skill-tag skill-tag-design"><span class="lang-zh">Photoshop / Illustrator</span><span class="lang-en">Photoshop / Illustrator</span></span>
+            <span class="skill-tag skill-tag-design"><span class="lang-zh">手繪插畫與速寫</span><span class="lang-en">Illustration &amp; Sketching</span></span>
+            <span class="skill-tag skill-tag-media"><span class="lang-zh">新聞採編與視覺敘事</span><span class="lang-en">News Editing &amp; Storytelling</span></span>
+            <span class="skill-tag skill-tag-media"><span class="lang-zh">新聞攝影與影音剪輯</span><span class="lang-en">Photography &amp; Video Editing</span></span>
+          </div>
         </div>
         <article>
           <p><span class="lang-zh">遺傳愛畫畫媽媽的天賦，自幼美術課常拿高分，國中畢業曾報考復興美工，因自認缺乏創意沒去就讀，但我對影像熱情不減，專科畢業後，插大考取銘傳大學大眾傳播系，大三拍攝的戲劇短片，代表學校參加廣電比賽。<br>            服役期間，在金門當新聞兵，退伍後當過攝影助理、遊戲編輯，最後在《蘋果日報》生根落腳，從事新聞工作十餘年，《蘋果》易主後曾轉換跑道做美術設計、中天新聞記者，目前是三立新聞網小夜主管。<br>            面對大眾媒體轉型和自媒體興起，工作之餘持續進修，2020年完成輔大大眾傳播碩士學位，再到復興商工美工科念夜間部，加強手繪能力，復興畢業後，進入輔仁大學應美系進修部就讀，雙主修軟體創意學程，學習網頁、APP製作，並將AI導入設計和媒體工作，期望成為理論與實務並重的傳播人。</span><span class="lang-en">Inheriting my mother's talent for drawing, I consistently scored high marks in art classes from a young age. After graduating from junior high school, I applied to Fu-Hsing Arts and Vocational High School, but declined due to a perceived lack of creativity. However, my passion for visual media remained undiminished. After graduating from junior college, I transferred to Ming Chuan University's Department of Mass Communication. In my junior year, I filmed a short drama that represented the school in a broadcasting competition.<br><br>During my military service, I served as a news soldier in Kinmen. After my discharge, I worked as a photography assistant and game editor before finally settling down at Apple Daily, where I worked in journalism for over ten years. After Apple Daily changed hands, I transitioned to art design and became a reporter for CTi News. Currently, I am the night shift supervisor for SET News Network.<br><br>Faced with the transformation of mass media and the rise of social media, I continued my studies in my spare time. In 2020, I completed a Master's degree in Mass Communication from Fu Jen Catholic University. I then pursued a nighttime degree in Art and Design at Fu-Hsing Commercial and Industrial Vocational High School to enhance my hand-drawing skills. After graduating from Fu-Hsing, I enrolled in the Department of Applied Art at Fu Jen Catholic University, double-majoring in Software Creative Programs. I learned web and app development and applied AI to design and media work, hoping to become a communicator with both theoretical and practical expertise.</span></p>
@@ -1339,9 +1430,23 @@ When I first listened to Jen-Hsun Huang’s interview, I thought “suffer” an
 
   </div>
 
-  <footer>
-    <p><span>Copyright </span>&copy; <a href="https://abonla.000webhostapp.com/web02/">Tony Cheng portfolio</a> all
-      rights reserved.</p>
+  <footer id="site-footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <strong><span class="lang-zh">程正邦 Tony Cheng</span><span class="lang-en">Tony Cheng Portfolio</span></strong>
+        <span><span class="lang-zh">新聞敘事 × 視覺設計 × 3D 互動網頁</span><span class="lang-en">Journalism × Visual Design × 3D Interactive Web</span></span>
+      </div>
+      <div class="footer-links">
+        <a href="mailto:abon8820@gmail.com"><i class="fa fa-envelope-o" aria-hidden="true"></i> abon8820@gmail.com</a>
+        <a href="https://www.facebook.com/chengpang.cheng" target="_blank" rel="noopener"><i class="fa fa-facebook-square" aria-hidden="true"></i> Facebook</a>
+        <a href="https://www.instagram.com/abonla/" target="_blank" rel="noopener"><i class="fa fa-instagram" aria-hidden="true"></i> Instagram</a>
+        <a href="2026程正邦作品集.pdf" download="2026程正邦作品集.pdf" class="footer-pdf-btn">
+          <i class="fa fa-download" aria-hidden="true"></i>
+          <span class="lang-zh">下載作品集 PDF</span><span class="lang-en">Download PDF</span>
+        </a>
+      </div>
+      <p class="footer-copy">Copyright &copy; 2026 Tony Cheng Portfolio. All rights reserved.</p>
+    </div>
   </footer>
   <button type="button" id="BackTop" class="toTop-arrow"></button>
 

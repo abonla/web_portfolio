@@ -142,12 +142,14 @@ function main() {
         const boxSize = box.getSize(new THREE.Vector3()).length();
         const boxCenter = box.getCenter(new THREE.Vector3());
 
-        // set the camera to frame the box
-        frameArea(boxSize * 1.2, boxSize, boxCenter, camera);
+        // Focus closely on the island & boat inside the sky dome
+        const islandTarget = new THREE.Vector3(boxCenter.x, boxCenter.y - boxSize * 0.12, boxCenter.z);
+        frameArea(boxSize * 0.42, boxSize, islandTarget, camera);
+        camera.position.y = islandTarget.y + boxSize * 0.08;
 
         // update the Trackball controls to handle the new size
         controls.maxDistance = boxSize * 10;
-        controls.target.copy(boxCenter);
+        controls.target.copy(islandTarget);
         controls.update();
       });
     });
