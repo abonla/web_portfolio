@@ -631,6 +631,7 @@ body {
   font-size: 13px;
   margin: 0;
   color: #d6d0c7;
+  white-space: pre-line;
 }
 
 .placard-artist-head {

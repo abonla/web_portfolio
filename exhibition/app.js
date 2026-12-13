@@ -629,30 +629,7 @@
     function createAartReliefGroup() {
       const group = new THREE.Group();
 
-      // Brushed brass stand collar
-      const collar = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.16, 0.24, 0.26, 24),
-        new THREE.MeshStandardMaterial({ color: 0xc9963b, metalness: 0.65, roughness: 0.3 })
-      );
-      collar.position.y = -0.62;
-      group.add(collar);
-
-      // Architectural relief plaque (double-sided)
-      const plaque = new THREE.Mesh(
-        new THREE.BoxGeometry(2.46, 1.16, 0.12),
-        new THREE.MeshStandardMaterial({ color: 0xebe6dc, roughness: 0.65, metalness: 0.05 })
-      );
-      plaque.castShadow = true;
-      plaque.receiveShadow = true;
-      group.add(plaque);
-
-      const plaqueTrim = new THREE.Mesh(
-        new THREE.BoxGeometry(2.54, 1.24, 0.07),
-        new THREE.MeshStandardMaterial({ color: 0x3a312a, roughness: 0.45, metalness: 0.2 })
-      );
-      group.add(plaqueTrim);
-
-      // Build AART vector silhouette matching FJU Applied Arts logo
+      // Build AART vector silhouette matching FJU Applied Arts logo (frameless 3D sculpture)
       const s = new THREE.Shape();
       // Start at bottom-left of first A
       s.moveTo(-1.05, -0.38);
@@ -723,37 +700,34 @@
       s.holes.push(h3);
 
       const extrudeGeo = new THREE.ExtrudeGeometry(s, {
-        depth: 0.09,
+        depth: 0.22,
         bevelEnabled: true,
-        bevelThickness: 0.018,
-        bevelSize: 0.014,
+        bevelThickness: 0.025,
+        bevelSize: 0.018,
         bevelSegments: 3
       });
+      extrudeGeo.center();
+      extrudeGeo.computeBoundingBox();
 
       const aartMat = new THREE.MeshStandardMaterial({
         color: 0xed7b2d,
-        emissive: 0x3a1805,
-        emissiveIntensity: 0.12,
-        roughness: 0.32,
-        metalness: 0.18
+        emissive: 0x5c2608,
+        emissiveIntensity: 0.22,
+        roughness: 0.28,
+        metalness: 0.24
       });
 
-      const frontRelief = new THREE.Mesh(extrudeGeo, aartMat);
-      frontRelief.position.z = 0.05;
-      frontRelief.castShadow = true;
-      group.add(frontRelief);
-
-      const backRelief = new THREE.Mesh(extrudeGeo, aartMat);
-      backRelief.rotation.y = Math.PI;
-      backRelief.position.z = -0.05;
-      backRelief.castShadow = true;
-      group.add(backRelief);
+      const aartMesh = new THREE.Mesh(extrudeGeo, aartMat);
+      aartMesh.castShadow = true;
+      aartMesh.receiveShadow = true;
+      group.add(aartMesh);
+      group.userData.restY = 1.15 - extrudeGeo.boundingBox.min.y;
 
       return group;
     }
 
     const sculpture = createAartReliefGroup();
-    sculpture.position.set(0, 1.88, 0);
+    sculpture.position.set(0, sculpture.userData.restY, 0);
     scene.add(sculpture);
 
     // Gallery Benches
@@ -819,9 +793,10 @@
     addWallSign('水彩展區', 'WATERCOLOR · WEST WALL', -ROOM_W / 2 + 0.04, 4.65, 0, Math.PI / 2);
     addWallSign('輔大應美系 七人聯展', 'FJU APPLIED ARTS · SERENDIPITY', 0, 4.65, ROOM_D / 2 - 0.04, Math.PI);
 
-    // Hang Artworks along the 3 medium walls + South overflow if needed
+    // Hang Artworks along the 3 medium walls + 7 Artist Portraits on the South Wall
     const clickableMeshes = [];
     const artworkNodes = [];
+    const artistNodes = [];
 
     function createPlacardTexture(work, artist) {
       const canvas = document.createElement('canvas');
@@ -871,10 +846,40 @@
       return tex;
     }
 
+    function createArtistPlacardTexture(artist) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 200;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#fcfbf7';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = '#d4a359';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(4, 4, canvas.width - 8, canvas.height - 8);
+
+      ctx.fillStyle = '#1c1917';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '700 42px "Noto Serif TC", "Microsoft JhengHei", serif';
+      ctx.fillText(artist.name || '', canvas.width / 2, 74);
+
+      ctx.fillStyle = '#6b645c';
+      ctx.font = '500 24px "Cormorant Garamond", "Noto Sans TC", sans-serif';
+      ctx.fillText(artist.enName || '', canvas.width / 2, 134);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.encoding = THREE.sRGBEncoding;
+      tex.anisotropy = 4;
+      return tex;
+    }
+
     function buildArtworkFrames() {
       // Clear previous if refreshing
       artworkNodes.forEach((node) => scene.remove(node.group));
       artworkNodes.length = 0;
+      artistNodes.forEach((node) => scene.remove(node.group));
+      artistNodes.length = 0;
       clickableMeshes.length = 0;
 
       const all = getAllWorks();
@@ -1009,6 +1014,94 @@
         });
         scene.add(group);
       });
+
+      // South Wall: 7 Participating Artists (Avatar + Nameplate, click to view artist bio)
+      const artists = state.artists || [];
+      const southSpan = Math.min(ROOM_W - 4.4, Math.max(0, (artists.length - 1) * 2.9));
+      const ry = Math.PI;
+      const normal = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry);
+      const texLoader = new THREE.TextureLoader();
+
+      artists.forEach((artist, idx) => {
+        const x = artists.length === 1 ? 0 : southSpan / 2 - (southSpan / (artists.length - 1)) * idx;
+        const pos = new THREE.Vector3(x, 2.45, ROOM_D / 2 - 0.06);
+        const group = new THREE.Group();
+        group.position.copy(pos);
+        group.rotation.y = ry;
+
+        const frameSize = 1.48;
+        const outerFrame = new THREE.Mesh(new THREE.BoxGeometry(frameSize, frameSize, 0.07), frameMat);
+        outerFrame.castShadow = true;
+        outerFrame.userData = { artistId: artist.id };
+        group.add(outerFrame);
+
+        const matboard = new THREE.Mesh(new THREE.BoxGeometry(frameSize - 0.14, frameSize - 0.14, 0.08), matboardMat);
+        matboard.userData = { artistId: artist.id };
+        group.add(matboard);
+
+        const avatarMat = new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          roughness: 0.6,
+          metalness: 0.02,
+          emissive: new THREE.Color(0xffffff),
+          emissiveIntensity: 0.16
+        });
+        const avatarPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.14, 1.14), avatarMat);
+        avatarPlane.position.z = 0.048;
+        avatarPlane.userData = { artistId: artist.id };
+        group.add(avatarPlane);
+
+        if (artist.avatar) {
+          texLoader.load(artist.avatar, (tex) => {
+            tex.encoding = THREE.sRGBEncoding;
+            avatarMat.map = tex;
+            avatarMat.emissiveMap = tex;
+            avatarMat.needsUpdate = true;
+          });
+        }
+
+        // Overhead track spotlight fixture
+        const fixture = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.06, 0.08, 0.22, 12),
+          new THREE.MeshStandardMaterial({ color: 0x111216, metalness: 0.7, roughness: 0.35 })
+        );
+        fixture.position.set(0, 2.75, 1.25);
+        fixture.rotation.x = Math.PI / 5;
+        group.add(fixture);
+
+        // Nameplate below avatar
+        const nameTex = createArtistPlacardTexture(artist);
+        const nameplate = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.84, 0.33),
+          new THREE.MeshStandardMaterial({
+            map: nameTex,
+            roughness: 0.85,
+            emissive: new THREE.Color(0xffffff),
+            emissiveMap: nameTex,
+            emissiveIntensity: 0.16
+          })
+        );
+        nameplate.position.set(0, -frameSize / 2 - 0.28, 0.01);
+        nameplate.userData = { artistId: artist.id };
+        group.add(nameplate);
+
+        const viewPos = pos.clone().addScaledVector(normal, 2.75);
+        viewPos.y = 1.72;
+        const spotPos = pos.clone().addScaledVector(normal, 1.65);
+        spotPos.y = 5.45;
+        const viewYaw = Math.atan2(normal.x, normal.z);
+
+        clickableMeshes.push(avatarPlane, matboard, outerFrame, nameplate);
+        artistNodes.push({
+          artistId: artist.id,
+          group,
+          artPos: pos.clone(),
+          spotPos,
+          viewPos,
+          viewYaw
+        });
+        scene.add(group);
+      });
     }
 
     function placeAlongWall(list, locator, out) {
@@ -1104,9 +1197,45 @@
       raycaster.setFromCamera(pointerNdc, camera);
       const hits = raycaster.intersectObjects(clickableMeshes, false);
       if (hits.length > 0) {
-        const workId = hits[0].object.userData.workId;
-        focusArtwork(workId, true);
+        const { workId, artistId } = hits[0].object.userData;
+        if (workId) {
+          focusArtwork(workId, true);
+        } else if (artistId) {
+          focusArtist(artistId);
+        }
       }
+    }
+
+    function focusArtist(artistId) {
+      const node = artistNodes.find((n) => n.artistId === artistId);
+      if (node) {
+        glideTarget = {
+          pos: node.viewPos.clone(),
+          yaw: node.viewYaw,
+          pitch: 0.02
+        };
+      }
+      showArtistPlacard(artistId);
+    }
+
+    function showArtistPlacard(artistId) {
+      const artist = (state.artists || []).find((a) => a.id === artistId);
+      if (!artist) return;
+      currentPlacardWorkId = artist.works[0] ? artist.works[0].id : null;
+      document.getElementById('placard-img').src = artist.avatar || '';
+      document.getElementById('placard-medium').textContent = `參展創作者 · ${artist.works.length} 件作品`;
+      document.getElementById('placard-title').textContent = artist.enName ? `${artist.name}（${artist.enName}）` : artist.name;
+      document.getElementById('placard-meta').textContent = artist.role || '';
+      document.getElementById('placard-primary-heading').textContent = '作者介紹';
+      const worksSummary =
+        artist.works.length > 0
+          ? `\n\n展出作品：${artist.works.map((w) => `《${w.title}》`).join('、')}`
+          : '';
+      document.getElementById('placard-desc').textContent = `${artist.bio || ''}${worksSummary}`;
+      document.getElementById('placard-artist-section').classList.add('hidden');
+      const drawer = document.getElementById('placard-drawer');
+      drawer.classList.remove('hidden');
+      drawer.classList.add('is-open');
     }
 
     function focusArtwork(workId, openDrawer) {
@@ -1134,7 +1263,9 @@
       document.getElementById('placard-medium').textContent = MEDIUM_LABELS[work.mediumKey] || work.medium;
       document.getElementById('placard-title').textContent = work.title;
       document.getElementById('placard-meta').textContent = `${work.year || ''} · ${work.size || ''}`;
+      document.getElementById('placard-primary-heading').textContent = '作品說明';
       document.getElementById('placard-desc').textContent = work.description || '';
+      document.getElementById('placard-artist-section').classList.remove('hidden');
       document.getElementById('placard-artist-name').textContent = `${artist.name} (${artist.enName || ''})`;
       document.getElementById('placard-artist-role').textContent = artist.role || '';
       document.getElementById('placard-artist-bio').textContent = artist.bio || '';
@@ -1214,7 +1345,9 @@
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
 
-      sculpture.rotation.y += dt * 0.24;
+      // Gentle floating above the pedestal without rotating
+      sculpture.position.y = 1.88 + Math.sin(now * 0.0022) * 0.12;
+      sculpture.scale.set(1, 1, 1);
 
       // Manual movement
       const moveF = (keys.has('KeyW') || keys.has('ArrowUp') || dpadState.forward ? 1 : 0)
@@ -1259,9 +1392,10 @@
       camera.rotation.y = player.yaw;
       camera.rotation.x = player.pitch;
 
-      // Focus the 6 SpotLights on the nearest artworks (prioritizing current tour/focused artwork)
-      if (artworkNodes.length > 0) {
-        const ranked = artworkNodes
+      // Focus the 6 SpotLights on the nearest artworks or artist portraits (prioritizing current tour/focused artwork)
+      const spotCandidates = artworkNodes.concat(artistNodes);
+      if (spotCandidates.length > 0) {
+        const ranked = spotCandidates
           .map((n, i) => ({
             node: n,
             dist: i === tourIndex ? -1 : n.artPos.distanceToSquared(player.pos)

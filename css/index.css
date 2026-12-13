@@ -1076,6 +1076,21 @@ body.is-filtered #portfolio-hero {
   overflow: hidden;
 }
 
+.grid-item.web:not(.three) > a {
+  width: 100%;
+  height: 500px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 10px;
+  background: #0f172a;
+}
+
+.grid-item.web:not(.three) > a > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+
 .card-hover-title {
   position: absolute;
   left: 0;
@@ -1223,6 +1238,10 @@ body.three-fullbleed .three-back-btn {
 
 @media (max-width: 768px) {
   .three-facade {
+    height: 230px;
+  }
+
+  .grid-item.web:not(.three) > a {
     height: 230px;
   }
 
