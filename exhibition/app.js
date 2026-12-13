@@ -540,9 +540,9 @@
     dirLight.shadow.camera.bottom = -12;
     scene.add(dirLight);
 
-    // Room dimensions: 24m wide (X: -12..12), 18m deep (Z: -9..9), 6.8m high
+    // Room dimensions: 24m wide (X: -12..12), 30m deep (Z: -15..15), 6.8m high
     const ROOM_W = 24;
-    const ROOM_D = 18;
+    const ROOM_D = 30;
     const ROOM_H = 6.8;
 
     // Procedural wood/terrazzo museum floor texture
@@ -816,6 +816,54 @@
     const clickableMeshes = [];
     const artworkNodes = [];
 
+    function createPlacardTexture(work, artist) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 240;
+      const ctx = canvas.getContext('2d');
+
+      // Warm museum placard paper
+      ctx.fillStyle = '#fcfbf7';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Subtle border
+      ctx.strokeStyle = '#d6d0c4';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(4, 4, canvas.width - 8, canvas.height - 8);
+
+      // Artwork title (auto-fit width)
+      const title = work.title || '未命名作品';
+      ctx.fillStyle = '#1c1917';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      let titleSize = 36;
+      ctx.font = `700 ${titleSize}px "Noto Serif TC", "Microsoft JhengHei", serif`;
+      while (ctx.measureText(title).width > canvas.width - 48 && titleSize > 22) {
+        titleSize -= 2;
+        ctx.font = `700 ${titleSize}px "Noto Serif TC", "Microsoft JhengHei", serif`;
+      }
+      ctx.fillText(title, canvas.width / 2, 86);
+
+      // Thin divider
+      ctx.strokeStyle = '#e5e0d5';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(140, 134);
+      ctx.lineTo(canvas.width - 140, 134);
+      ctx.stroke();
+
+      // Artist name + medium
+      ctx.fillStyle = '#57534e';
+      ctx.font = '500 26px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+      const subText = `${artist.name} · ${MEDIUM_LABELS[work.mediumKey] || work.medium || ''}`;
+      ctx.fillText(subText, canvas.width / 2, 178);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.encoding = THREE.sRGBEncoding;
+      tex.anisotropy = 4;
+      return tex;
+    }
+
     function buildArtworkFrames() {
       // Clear previous if refreshing
       artworkNodes.forEach((node) => scene.remove(node.group));
@@ -833,21 +881,21 @@
 
       // North Wall (pen)
       placeAlongWall(byMedium.pen, (i, count) => {
-        const span = Math.min(18, count * 3.6);
+        const span = Math.min(ROOM_W - 4.5, Math.max(0, (count - 1) * 2.8));
         const x = count === 1 ? 0 : -span / 2 + (span / (count - 1)) * i;
         return { pos: new THREE.Vector3(x, 2.35, -ROOM_D / 2 + 0.06), ry: 0 };
       }, placements);
 
       // East Wall (marker)
       placeAlongWall(byMedium.marker, (i, count) => {
-        const span = Math.min(14.5, count * 2.75);
+        const span = Math.min(ROOM_D - 4.0, Math.max(0, (count - 1) * 2.6));
         const z = count === 1 ? 0 : -span / 2 + (span / (count - 1)) * i;
         return { pos: new THREE.Vector3(ROOM_W / 2 - 0.06, 2.35, z), ry: -Math.PI / 2 };
       }, placements);
 
       // West Wall (watercolor)
       placeAlongWall(byMedium.watercolor, (i, count) => {
-        const span = Math.min(14.5, count * 2.75);
+        const span = Math.min(ROOM_D - 4.0, Math.max(0, (count - 1) * 2.6));
         const z = count === 1 ? 0 : span / 2 - (span / (count - 1)) * i;
         return { pos: new THREE.Vector3(-ROOM_W / 2 + 0.06, 2.35, z), ry: Math.PI / 2 };
       }, placements);
@@ -878,12 +926,14 @@
         artPlane.userData = { workId: work.id };
         group.add(artPlane);
 
-        // Small museum wall placard beside/below frame
+        // Museum wall placard centered below frame with artwork title & artist name
+        const placardTex = createPlacardTexture(work, artist);
         const placard = new THREE.Mesh(
-          new THREE.PlaneGeometry(0.42, 0.24),
-          new THREE.MeshBasicMaterial({ color: 0xffffff })
+          new THREE.PlaneGeometry(0.68, 0.32),
+          new THREE.MeshBasicMaterial({ map: placardTex })
         );
-        placard.position.set(frameW / 2 + 0.34, -0.55, 0.01);
+        placard.position.set(0, -frameH / 2 - 0.28, 0.01);
+        placard.userData = { workId: work.id };
         group.add(placard);
 
         // Load artwork texture & adapt frame aspect ratio (portrait vs landscape)
@@ -896,26 +946,27 @@
 
           if (tex.image && tex.image.width && tex.image.height) {
             const aspect = tex.image.width / tex.image.height;
-            const maxSide = 1.68;
+            const maxSide = 1.54;
             const artW = aspect >= 1 ? maxSide : maxSide * aspect;
             const artH = aspect >= 1 ? maxSide / aspect : maxSide;
             artPlane.geometry.dispose();
             artPlane.geometry = new THREE.PlaneGeometry(artW, artH);
             matboard.geometry.dispose();
-            matboard.geometry = new THREE.BoxGeometry(artW + 0.24, artH + 0.24, 0.08);
+            matboard.geometry = new THREE.BoxGeometry(artW + 0.22, artH + 0.22, 0.08);
             outerFrame.geometry.dispose();
-            outerFrame.geometry = new THREE.BoxGeometry(artW + 0.38, artH + 0.38, 0.07);
-            placard.position.set((artW + 0.38) / 2 + 0.28, -artH / 2 + 0.15, 0.01);
+            outerFrame.geometry = new THREE.BoxGeometry(artW + 0.34, artH + 0.34, 0.07);
+            placard.position.set(0, -(artH + 0.34) / 2 - 0.26, 0.01);
           }
         });
 
-        // Compute ideal viewing position 2.7m in front of artwork
+        // Compute ideal viewing position 2.75m in front of artwork
         const normal = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry);
         const viewPos = pos.clone().addScaledVector(normal, 2.75);
         viewPos.y = 1.72;
-        const viewYaw = Math.atan2(-normal.x, -normal.z);
+        // Camera forward is (-sin(yaw), 0, -cos(yaw)), so to face -normal we need yaw = atan2(normal.x, normal.z)
+        const viewYaw = Math.atan2(normal.x, normal.z);
 
-        clickableMeshes.push(artPlane, matboard, outerFrame);
+        clickableMeshes.push(artPlane, matboard, outerFrame, placard);
         artworkNodes.push({
           workId: work.id,
           mediumKey: work.mediumKey,
@@ -1018,8 +1069,10 @@
     }
 
     function focusArtwork(workId, openDrawer) {
-      const node = artworkNodes.find((n) => n.workId === workId);
+      const idx = artworkNodes.findIndex((n) => n.workId === workId);
+      const node = idx !== -1 ? artworkNodes[idx] : null;
       if (node) {
+        tourIndex = idx;
         glideTarget = {
           pos: node.viewPos.clone(),
           yaw: node.viewYaw,
@@ -1055,10 +1108,10 @@
 
     // Zone buttons
     const ZONES = {
-      overview: { pos: new THREE.Vector3(0, 1.72, 6.2), yaw: 0, pitch: -0.02 },
-      pen: { pos: new THREE.Vector3(0, 1.72, -3.5), yaw: 0, pitch: 0.02 },
-      marker: { pos: new THREE.Vector3(6.2, 1.72, 0), yaw: -Math.PI / 2, pitch: 0.02 },
-      watercolor: { pos: new THREE.Vector3(-6.2, 1.72, 0), yaw: Math.PI / 2, pitch: 0.02 }
+      overview: { pos: new THREE.Vector3(0, 1.72, 7.5), yaw: 0, pitch: -0.02 },
+      pen: { pos: new THREE.Vector3(0, 1.72, -ROOM_D / 2 + 7.5), yaw: 0, pitch: 0.02 },
+      marker: { pos: new THREE.Vector3(ROOM_W / 2 - 7.5, 1.72, 0), yaw: -Math.PI / 2, pitch: 0.02 },
+      watercolor: { pos: new THREE.Vector3(-ROOM_W / 2 + 7.5, 1.72, 0), yaw: Math.PI / 2, pitch: 0.02 }
     };
 
     document.querySelectorAll('.zone-btn').forEach((btn) => {
@@ -1138,9 +1191,13 @@
       } else if (glideTarget) {
         const lerp = 1 - Math.exp(-5.5 * dt);
         player.pos.lerp(glideTarget.pos, lerp);
-        player.yaw += shortestAngleDiff(player.yaw, glideTarget.yaw) * lerp;
+        const yawDiff = shortestAngleDiff(player.yaw, glideTarget.yaw);
+        player.yaw += yawDiff * lerp;
         player.pitch += (glideTarget.pitch - player.pitch) * lerp;
-        if (player.pos.distanceTo(glideTarget.pos) < 0.03) {
+        if (player.pos.distanceTo(glideTarget.pos) < 0.03 && Math.abs(yawDiff) < 0.01) {
+          player.pos.copy(glideTarget.pos);
+          player.yaw = glideTarget.yaw;
+          player.pitch = glideTarget.pitch;
           glideTarget = null;
         }
       }
