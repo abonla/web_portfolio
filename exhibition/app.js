@@ -857,9 +857,11 @@
 
         const outerFrame = new THREE.Mesh(new THREE.BoxGeometry(frameW, frameH, 0.07), frameMat);
         outerFrame.castShadow = true;
+        outerFrame.userData = { workId: work.id };
         group.add(outerFrame);
 
         const matboard = new THREE.Mesh(new THREE.BoxGeometry(frameW - 0.14, frameH - 0.14, 0.08), matboardMat);
+        matboard.userData = { workId: work.id };
         group.add(matboard);
 
         const artMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
@@ -905,7 +907,7 @@
         viewPos.y = 1.72;
         const viewYaw = Math.atan2(-normal.x, -normal.z);
 
-        clickableMeshes.push(artPlane);
+        clickableMeshes.push(artPlane, matboard, outerFrame);
         artworkNodes.push({
           workId: work.id,
           mediumKey: work.mediumKey,
@@ -932,6 +934,7 @@
     let isDragging = false;
     let dragMoved = false;
     let prevPointer = { x: 0, y: 0 };
+    let downPointer = { x: 0, y: 0 };
     const raycaster = new THREE.Raycaster();
     const pointerNdc = new THREE.Vector2();
 
@@ -945,6 +948,7 @@
       isDragging = true;
       dragMoved = false;
       prevPointer = { x: e.clientX, y: e.clientY };
+      downPointer = { x: e.clientX, y: e.clientY };
       glideTarget = null;
     });
 
@@ -952,9 +956,13 @@
       if (!isDragging) return;
       const dx = e.clientX - prevPointer.x;
       const dy = e.clientY - prevPointer.y;
-      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragMoved = true;
-      player.yaw -= dx * 0.0042;
-      player.pitch = Math.max(-0.55, Math.min(0.55, player.pitch - dy * 0.0032));
+      if (Math.hypot(e.clientX - downPointer.x, e.clientY - downPointer.y) > 8) {
+        dragMoved = true;
+      }
+      if (dragMoved) {
+        player.yaw -= dx * 0.0042;
+        player.pitch = Math.max(-0.55, Math.min(0.55, player.pitch - dy * 0.0032));
+      }
       prevPointer = { x: e.clientX, y: e.clientY };
     });
 
@@ -1003,10 +1011,13 @@
       if (openDrawer) showPlacard(workId);
     }
 
+    let currentPlacardWorkId = null;
+
     function showPlacard(workId) {
       const found = findWorkById(workId);
       if (!found) return;
       const { work, artist } = found;
+      currentPlacardWorkId = workId;
       document.getElementById('placard-img').src = getWorkImageSrc(work, artist);
       document.getElementById('placard-medium').textContent = MEDIUM_LABELS[work.mediumKey] || work.medium;
       document.getElementById('placard-title').textContent = work.title;
@@ -1015,8 +1026,14 @@
       document.getElementById('placard-artist-name').textContent = `${artist.name} (${artist.enName || ''})`;
       document.getElementById('placard-artist-role').textContent = artist.role || '';
       document.getElementById('placard-artist-bio').textContent = artist.bio || '';
-      document.getElementById('placard-drawer').classList.add('is-open');
+      const drawer = document.getElementById('placard-drawer');
+      drawer.classList.remove('hidden');
+      drawer.classList.add('is-open');
     }
+
+    document.getElementById('placard-img').addEventListener('click', () => {
+      if (currentPlacardWorkId) openArtworkModal(currentPlacardWorkId);
+    });
 
     // Zone buttons
     const ZONES = {
@@ -1045,7 +1062,9 @@
     });
 
     document.getElementById('close-placard-btn').addEventListener('click', () => {
-      document.getElementById('placard-drawer').classList.remove('is-open');
+      const drawer = document.getElementById('placard-drawer');
+      drawer.classList.remove('is-open');
+      drawer.classList.add('hidden');
     });
 
     document.getElementById('fullscreen-3d-btn').addEventListener('click', () => {
