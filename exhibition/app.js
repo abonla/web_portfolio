@@ -292,10 +292,10 @@
     const chipName = document.getElementById('active-artist-name');
 
     if (selectedArtistId === 'all') {
-      chip.hidden = true;
+      chip.classList.add('hidden');
     } else {
       const artist = state.artists.find((a) => a.id === selectedArtistId);
-      chip.hidden = false;
+      chip.classList.remove('hidden');
       chipName.textContent = artist ? artist.name : '';
     }
 
@@ -320,18 +320,16 @@
         <div class="work-thumb-wrap">
           <img src="${imgSrc}" alt="${escapeHtml(work.title)}" loading="lazy" />
           <span class="work-medium-badge" data-medium="${escapeAttr(work.mediumKey)}">${escapeHtml(work.medium)}</span>
+          <span class="work-zoom-hint">🔍 點擊放大賞析</span>
         </div>
         <div class="work-body">
           <div class="work-title-row">
             <h3>${escapeHtml(work.title)}</h3>
             <span class="work-size">${escapeHtml(work.size || '')}</span>
           </div>
-          <div class="work-field">
-            <div class="work-author-row">
-              ${artist.avatar ? `<img class="work-author-avatar" src="${escapeAttr(artist.avatar)}" alt="${escapeAttr(artist.name)}" loading="lazy" />` : ''}
-              <span class="work-field-label" style="margin-bottom:0">作者介紹｜${escapeHtml(artist.name)}</span>
-            </div>
-            <p>${escapeHtml(artist.bio || '')}</p>
+          <div class="work-author-row">
+            ${artist.avatar ? `<img class="work-author-avatar" src="${escapeAttr(artist.avatar)}" alt="${escapeAttr(artist.name)}" loading="lazy" />` : ''}
+            <span class="work-author-name">作者：<strong>${escapeHtml(artist.name)}</strong></span>
           </div>
           <div class="work-field">
             <span class="work-field-label">作品說明</span>
@@ -371,11 +369,11 @@
     document.getElementById('modal-artist-role').textContent = artist.role || '';
     document.getElementById('modal-artist-bio').textContent = artist.bio || '';
 
-    document.getElementById('artwork-modal').hidden = false;
+    document.getElementById('artwork-modal').classList.remove('hidden');
   }
 
   function closeArtworkModal() {
-    document.getElementById('artwork-modal').hidden = true;
+    document.getElementById('artwork-modal').classList.add('hidden');
   }
 
   // Curator Editor Modal
@@ -389,7 +387,7 @@
       select.appendChild(opt);
     });
     populateCuratorFields(select.value);
-    document.getElementById('curator-modal').hidden = false;
+    document.getElementById('curator-modal').classList.remove('hidden');
   }
 
   function populateCuratorFields(artistId) {
@@ -480,7 +478,7 @@
     renderArtists();
     renderArtworks();
     if (galleryApi) galleryApi.refreshTextures();
-    document.getElementById('curator-modal').hidden = true;
+    document.getElementById('curator-modal').classList.add('hidden');
   }
 
   function exportExhibitionJson() {
@@ -963,7 +961,17 @@
     });
 
     window.addEventListener('pointermove', (e) => {
-      if (!isDragging) return;
+      if (!isDragging) {
+        if (e.target === canvas) {
+          const rect = canvas.getBoundingClientRect();
+          pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+          raycaster.setFromCamera(pointerNdc, camera);
+          const hits = raycaster.intersectObjects(clickableMeshes, false);
+          canvas.style.cursor = hits.length > 0 ? 'pointer' : 'grab';
+        }
+        return;
+      }
       const dx = e.clientX - prevPointer.x;
       const dy = e.clientY - prevPointer.y;
       if (Math.hypot(e.clientX - downPointer.x, e.clientY - downPointer.y) > 8) {
@@ -1251,10 +1259,10 @@
 
     document.getElementById('open-curator-btn').addEventListener('click', openCuratorModal);
     document.getElementById('close-curator-modal').addEventListener('click', () => {
-      document.getElementById('curator-modal').hidden = true;
+      document.getElementById('curator-modal').classList.add('hidden');
     });
     document.getElementById('curator-modal').addEventListener('click', (e) => {
-      if (e.target.id === 'curator-modal') document.getElementById('curator-modal').hidden = true;
+      if (e.target.id === 'curator-modal') document.getElementById('curator-modal').classList.add('hidden');
     });
     document.getElementById('curator-artist-select').addEventListener('change', (e) => {
       populateCuratorFields(e.target.value);
