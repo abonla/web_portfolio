@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>墨色微光・輔大應美設計繪畫七人聯展 | Online Gallery</title>
+  <meta name="description" content="輔仁大學應用美術系設計繪畫課七人線上策展：包含原子筆畫、麥克筆、水彩作品、作者介紹、作品說明與身歷其境 3D 虛擬畫廊空間。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Noto+Sans+TC:wght@300;400;500;700;900&family=Noto+Serif+TC:wght@500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+  <!-- 頂部策展導覽列（參考 Fine Art Gallery 俐落編輯風格） -->
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="#top" class="brand-lockup">
+        <span class="brand-main">FJU Applied Arts</span>
+        <span class="brand-sub">DESIGN DRAWING GALLERY</span>
+      </a>
+      <nav class="main-nav" aria-label="展覽導覽">
+        <a href="#foreword">展覽前言</a>
+        <a href="#virtual-gallery">3D 虛擬畫廊</a>
+        <a href="#artists">七位藝術家</a>
+        <a href="#artworks">作品與媒材</a>
+        <button id="open-curator-btn" type="button" class="nav-curator-btn">✏️ 編輯策展資料</button>
+      </nav>
+      <button id="mobile-menu-btn" type="button" class="mobile-menu-btn" aria-label="開啟選單">☰</button>
+    </div>
+  </header>
+
+  <!-- Hero 玻璃光影主視覺 -->
+  <section id="top" class="hero-section">
+    <div class="hero-banner">
+      <div class="hero-prism" aria-hidden="true"></div>
+      <div class="hero-content">
+        <p class="hero-kicker">輔仁大學應用美術系 ✦ 設計繪畫線上聯展</p>
+        <h1 class="hero-title">Serendipity</h1>
+        <p class="hero-zh-title" id="hero-zh-title">墨色微光・七人設計繪畫聯展</p>
+        <p class="hero-subtitle" id="hero-subtitle">
+          原子筆畫 × 麥克筆 × 水彩｜探索不期而遇的手繪溫度與空間光影
+        </p>
+        <div class="hero-cta-row">
+          <a href="#virtual-gallery" class="btn-primary">🏛️ 進入 3D 虛擬畫廊</a>
+          <a href="#artists" class="btn-secondary">👥 瀏覽七位創作者與作品</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Foreword 前言區（參考網站雙欄交錯灰底編輯卡片設計） -->
+  <section id="foreword" class="section-foreword">
+    <div class="container">
+      <div class="section-heading">
+        <h2>Foreword</h2>
+        <span class="heading-bar"></span>
+      </div>
+
+      <div class="editorial-block editorial-left">
+        <div class="editorial-backdrop" aria-hidden="true"></div>
+        <div class="editorial-card">
+          <h3>主題理念</h3>
+          <p class="editorial-en">Introduction</p>
+          <p class="editorial-lead"><strong>Serendipity (n.)</strong> — <em>the occurrence of making pleasant and desirable discoveries by pure accident.</em></p>
+          <p id="foreword-intro-text"></p>
+        </div>
+      </div>
+
+      <div class="editorial-block editorial-right">
+        <div class="editorial-backdrop" aria-hidden="true"></div>
+        <div class="editorial-card">
+          <h3>小組共同點</h3>
+          <p class="editorial-en">Common Points of Group Works</p>
+          <p id="group-common-text"></p>
+          <div class="medium-pills-summary">
+            <span class="m-pill m-pen">✒️ 原子筆畫 Ballpoint Pen</span>
+            <span class="m-pill m-marker">🖍️ 麥克筆 Marker</span>
+            <span class="m-pill m-watercolor">🎨 水彩 Watercolor</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3D 虛擬畫廊空間（身歷其境展廳） -->
+  <section id="virtual-gallery" class="section-gallery-3d">
+    <div class="container">
+      <div class="section-heading">
+        <h2>Virtual Gallery Space</h2>
+        <span class="heading-bar"></span>
+        <p class="section-sub">身歷其境 3D 虛擬展廳｜使用鍵盤 WASD／方向鍵漫步、滑鼠拖曳環視，點擊牆上畫作即可查看作者介紹與作品說明</p>
+      </div>
+
+      <div class="gallery-stage-wrap" id="gallery-stage-wrap">
+        <canvas id="gallery-3d-canvas"></canvas>
+
+        <!-- 展廳頂部 HUD -->
+        <div class="gallery-hud-top">
+          <div class="gallery-zone-pills">
+            <button type="button" class="zone-btn is-active" data-zone="overview">🏛️ 展廳全景</button>
+            <button type="button" class="zone-btn" data-zone="pen">✒️ 原子筆展牆</button>
+            <button type="button" class="zone-btn" data-zone="marker">🖍️ 麥克筆展牆</button>
+            <button type="button" class="zone-btn" data-zone="watercolor">🎨 水彩展牆</button>
+          </div>
+          <div class="gallery-top-actions">
+            <button id="tour-next-btn" type="button" class="hud-action-btn">✨ 導覽下一幅</button>
+            <button id="fullscreen-3d-btn" type="button" class="hud-action-btn">⛶ 全螢幕展廳</button>
+          </div>
+        </div>
+
+        <!-- 展廳左下角操作提示與手機觸控方向鍵 -->
+        <div class="gallery-hud-bottom">
+          <div class="walk-controls" aria-label="虛擬展廳移動控制">
+            <button type="button" class="dpad-btn" data-dir="forward" title="前進">▲</button>
+            <div class="dpad-mid">
+              <button type="button" class="dpad-btn" data-dir="left" title="左移">◀</button>
+              <button type="button" class="dpad-btn" data-dir="back" title="後退">▼</button>
+              <button type="button" class="dpad-btn" data-dir="right" title="右移">▶</button>
+            </div>
+          </div>
+          <div class="gallery-hint">
+            <span>🖱️ 拖曳環視 360°</span>
+            <span>⌨️ WASD / 方向鍵漫步</span>
+            <span>🖼️ 點擊牆面畫作賞析</span>
+          </div>
+        </div>
+
+        <!-- 畫作展牌側邊欄（點擊牆上畫作時彈出：作者介紹＋作品說明） -->
+        <aside id="placard-drawer" class="placard-drawer hidden" aria-live="polite">
+          <button id="close-placard-btn" type="button" class="close-placard" aria-label="關閉展牌">✕</button>
+          <div class="placard-media-wrap">
+            <img id="placard-img" src="" alt="" />
+          </div>
+          <span id="placard-medium" class="placard-medium"></span>
+          <h3 id="placard-title" class="placard-title"></h3>
+          <p id="placard-meta" class="placard-meta"></p>
+          <div class="placard-section">
+            <h4>作品說明</h4>
+            <p id="placard-desc"></p>
+          </div>
+          <div class="placard-section placard-artist-box">
+            <h4>作者介紹</h4>
+            <div class="placard-artist-head">
+              <strong id="placard-artist-name"></strong>
+              <span id="placard-artist-role"></span>
+            </div>
+            <p id="placard-artist-bio"></p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- 七位參展藝術家（作者介紹欄位） -->
+  <section id="artists" class="section-artists">
+    <div class="container">
+      <div class="section-heading">
+        <h2>7 Participating Artists</h2>
+        <span class="heading-bar"></span>
+        <p class="section-sub">點選任一位小組成員，即可篩選其專屬作品與詳細作者介紹</p>
+      </div>
+
+      <div id="artists-grid" class="artists-grid"></div>
+    </div>
+  </section>
+
+  <!-- 作品展覽牆（含媒材篩選與作品說明欄位） -->
+  <section id="artworks" class="section-artworks">
+    <div class="container">
+      <div class="section-heading">
+        <h2>Exhibition Works</h2>
+        <span class="heading-bar"></span>
+        <p class="section-sub">依媒材瀏覽原子筆畫、麥克筆、水彩作品，每件皆附完整作者介紹與作品說明欄位</p>
+      </div>
+
+      <div class="filter-toolbar">
+        <div class="medium-tabs" role="tablist">
+          <button type="button" class="filter-tab is-active" data-medium="all">全部作品</button>
+          <button type="button" class="filter-tab" data-medium="pen">✒️ 原子筆畫</button>
+          <button type="button" class="filter-tab" data-medium="marker">🖍️ 麥克筆</button>
+          <button type="button" class="filter-tab" data-medium="watercolor">🎨 水彩</button>
+        </div>
+        <div id="active-artist-chip" class="active-artist-chip hidden">
+          <span>目前篩選作者：<strong id="active-artist-name"></strong></span>
+          <button id="clear-artist-filter" type="button">顯示全部成員 ✕</button>
+        </div>
+      </div>
+
+      <div id="artworks-grid" class="artworks-grid"></div>
+    </div>
+  </section>
+
+  <!-- 作品詳情燈箱（Lightbox：放大欣賞＋完整作者介紹與作品說明） -->
+  <div id="artwork-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="artwork-modal-card">
+      <button id="close-artwork-modal" type="button" class="modal-close-btn" aria-label="關閉">✕</button>
+      <div class="modal-image-col">
+        <img id="modal-art-img" src="" alt="" />
+      </div>
+      <div class="modal-info-col">
+        <span id="modal-art-medium" class="placard-medium"></span>
+        <h3 id="modal-art-title" class="modal-art-title"></h3>
+        <p id="modal-art-meta" class="placard-meta"></p>
+        <div class="modal-field">
+          <label>作品說明</label>
+          <p id="modal-art-desc"></p>
+        </div>
+        <div class="modal-field modal-artist-field">
+          <label>作者介紹</label>
+          <div class="modal-artist-title">
+            <strong id="modal-artist-name"></strong>
+            <span id="modal-artist-role"></span>
+          </div>
+          <p id="modal-artist-bio"></p>
+        </div>
+        <button id="modal-jump-3d-btn" type="button" class="btn-primary modal-3d-btn">🏛️ 在 3D 虛擬畫廊中查看此作</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 策展編輯器彈窗（讓 7 位組員直接在網頁上替換名字、作者介紹、作品說明與上傳圖檔） -->
+  <div id="curator-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="curator-modal-card">
+      <div class="curator-header">
+        <div>
+          <h3>✏️ 策展資料與作品編輯器</h3>
+          <p>可直接修改七位組員的作者介紹、作品說明或上傳畫作圖片（自動儲存於瀏覽器，並可匯出設定檔）。</p>
+        </div>
+        <button id="close-curator-modal" type="button" class="modal-close-btn" aria-label="關閉">✕</button>
+      </div>
+      <div class="curator-body">
+        <div class="curator-member-select">
+          <label for="curator-artist-select">選擇要編輯的成員：</label>
+          <select id="curator-artist-select"></select>
+        </div>
+        <div class="curator-form">
+          <div class="form-row">
+            <label>作者姓名</label>
+            <input id="cur-artist-name" type="text" />
+          </div>
+          <div class="form-row">
+            <label>擅長風格／定位</label>
+            <input id="cur-artist-role" type="text" />
+          </div>
+          <div class="form-row">
+            <label>作者介紹欄位</label>
+            <textarea id="cur-artist-bio" rows="3"></textarea>
+          </div>
+          <hr />
+          <div id="curator-works-list" class="curator-works-list"></div>
+        </div>
+      </div>
+      <div class="curator-footer">
+        <button id="curator-reset-btn" type="button" class="btn-ghost-danger">恢復預設範例資料</button>
+        <div class="curator-footer-right">
+          <button id="curator-export-btn" type="button" class="btn-secondary">匯出 JSON 資料</button>
+          <button id="curator-save-btn" type="button" class="btn-primary">儲存並更新畫廊</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>輔仁大學應用美術系｜設計繪畫七人線上聯展</strong>
+        <p>Serendipity in Strokes — Ballpoint Pen · Marker · Watercolor</p>
+      </div>
+      <div class="footer-links">
+        <a href="#top">回到頂部</a>
+        <a href="#virtual-gallery">3D 虛擬畫廊</a>
+        <a href="../index.html">← 返回作品集主站</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="exhibition-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
