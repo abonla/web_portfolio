@@ -689,23 +689,33 @@
 
       // Arch hole 1 (first A)
       const h1 = new THREE.Path();
-      h1.moveTo(-0.84, 0.07);
-      h1.lineTo(-0.84, 0.14);
-      h1.quadraticCurveTo(-0.84, 0.21, -0.76, 0.21);
-      h1.lineTo(-0.52, 0.21);
-      h1.lineTo(-0.52, 0.07);
+      h1.moveTo(-0.84, 0.05);
+      h1.lineTo(-0.84, 0.15);
+      h1.quadraticCurveTo(-0.84, 0.23, -0.75, 0.23);
+      h1.lineTo(-0.52, 0.23);
+      h1.lineTo(-0.52, 0.05);
       h1.closePath();
       s.holes.push(h1);
 
       // Arch hole 2 (second A)
       const h2 = new THREE.Path();
-      h2.moveTo(-0.32, 0.07);
-      h2.lineTo(-0.32, 0.14);
-      h2.quadraticCurveTo(-0.32, 0.21, -0.24, 0.21);
-      h2.lineTo(0.00, 0.21);
-      h2.lineTo(0.00, 0.07);
+      h2.moveTo(-0.32, 0.05);
+      h2.lineTo(-0.32, 0.15);
+      h2.quadraticCurveTo(-0.32, 0.23, -0.23, 0.23);
+      h2.lineTo(0.00, 0.23);
+      h2.lineTo(0.00, 0.05);
       h2.closePath();
       s.holes.push(h2);
+
+      // Bowl hole 3 (third letter R)
+      const h3 = new THREE.Path();
+      h3.moveTo(0.20, 0.05);
+      h3.lineTo(0.20, 0.23);
+      h3.lineTo(0.32, 0.23);
+      h3.quadraticCurveTo(0.41, 0.23, 0.41, 0.14);
+      h3.quadraticCurveTo(0.41, 0.05, 0.32, 0.05);
+      h3.closePath();
+      s.holes.push(h3);
 
       const extrudeGeo = new THREE.ExtrudeGeometry(s, {
         depth: 0.09,
