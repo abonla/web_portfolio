@@ -513,22 +513,22 @@
     renderer.outputEncoding = THREE.sRGBEncoding;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xeee9df);
-    scene.fog = new THREE.Fog(0xeee9df, 18, 42);
+    scene.background = new THREE.Color(0x090a0e);
+    scene.fog = new THREE.Fog(0x090a0e, 14, 38);
 
     const camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.1, 60);
     const player = {
-      pos: new THREE.Vector3(0, 1.72, 6.2),
+      pos: new THREE.Vector3(0, 1.72, 7.5),
       yaw: 0,
       pitch: -0.02
     };
     let glideTarget = null;
 
-    // Lighting: Museum ambient + skylight + directional shadow light
-    const hemiLight = new THREE.HemisphereLight(0xfcfdff, 0xcac6be, 0.85);
+    // Lighting: Dim moody "墨色微光" ambient + focused museum spotlights
+    const hemiLight = new THREE.HemisphereLight(0x2a3347, 0x0b0a09, 0.22);
     scene.add(hemiLight);
 
-    const dirLight = new THREE.DirectionalLight(0xfffaf2, 0.58);
+    const dirLight = new THREE.DirectionalLight(0xdbeafe, 0.16);
     dirLight.position.set(4, 10, 4);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.set(1024, 1024);
@@ -539,6 +539,13 @@
     dirLight.shadow.camera.top = 12;
     dirLight.shadow.camera.bottom = -12;
     scene.add(dirLight);
+
+    // Central sculpture hero spotlight
+    const centerSpot = new THREE.SpotLight(0xffe7c2, 2.4, 16, 0.48, 0.7, 1.3);
+    centerSpot.position.set(0, 6.4, 1.4);
+    centerSpot.target.position.set(0, 1.6, 0);
+    scene.add(centerSpot);
+    scene.add(centerSpot.target);
 
     // Room dimensions: 24m wide (X: -12..12), 30m deep (Z: -15..15), 6.8m high
     const ROOM_W = 24;
@@ -553,15 +560,15 @@
 
     const floorMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(ROOM_W, ROOM_D),
-      new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.72, metalness: 0.04 })
+      new THREE.MeshStandardMaterial({ map: floorTex, color: 0x3b3835, roughness: 0.65, metalness: 0.08 })
     );
     floorMesh.rotation.x = -Math.PI / 2;
     floorMesh.receiveShadow = true;
     scene.add(floorMesh);
 
-    // Walls (warm museum plaster matching cotton watercolor paper)
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0xf6f3ec, roughness: 0.9 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0xd8d0c3, roughness: 0.7 });
+    // Walls (deep ink-charcoal museum plaster for "墨色微光")
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x181920, roughness: 0.92 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x0f1014, roughness: 0.7 });
 
     function addWall(w, h, x, y, z, ry) {
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), wallMat);
@@ -582,10 +589,10 @@
     addWall(ROOM_D, ROOM_H, -ROOM_W / 2, ROOM_H / 2, 0, Math.PI / 2); // West
     addWall(ROOM_D, ROOM_H, ROOM_W / 2, ROOM_H / 2, 0, -Math.PI / 2); // East
 
-    // Ceiling & Skylight
+    // Ceiling & Dim Twilight Skylight
     const ceiling = new THREE.Mesh(
       new THREE.PlaneGeometry(ROOM_W, ROOM_D),
-      new THREE.MeshStandardMaterial({ color: 0xebecef, roughness: 0.95 })
+      new THREE.MeshStandardMaterial({ color: 0x0b0c10, roughness: 0.95 })
     );
     ceiling.rotation.x = Math.PI / 2;
     ceiling.position.y = ROOM_H;
@@ -593,7 +600,7 @@
 
     const skylight = new THREE.Mesh(
       new THREE.PlaneGeometry(10, 6),
-      new THREE.MeshBasicMaterial({ color: 0xf7fbff })
+      new THREE.MeshBasicMaterial({ color: 0x161b26 })
     );
     skylight.rotation.x = Math.PI / 2;
     skylight.position.set(0, ROOM_H - 0.02, 0);
@@ -603,7 +610,7 @@
     for (let bx = -4; bx <= 4; bx += 2) {
       const beam = new THREE.Mesh(
         new THREE.BoxGeometry(0.14, 0.22, 6),
-        new THREE.MeshStandardMaterial({ color: 0xd9dce1, roughness: 0.6 })
+        new THREE.MeshStandardMaterial({ color: 0x1c1e26, roughness: 0.6 })
       );
       beam.position.set(bx, ROOM_H - 0.12, 0);
       scene.add(beam);
@@ -612,7 +619,7 @@
     // Central Pedestal & FJU Applied Arts (AART) 3D Relief Sculpture
     const pedestal = new THREE.Mesh(
       new THREE.BoxGeometry(2.2, 1.15, 1.4),
-      new THREE.MeshStandardMaterial({ color: 0xe6dfd3, roughness: 0.55 })
+      new THREE.MeshStandardMaterial({ color: 0x1e2028, roughness: 0.55 })
     );
     pedestal.position.set(0, 0.575, 0);
     pedestal.castShadow = true;
@@ -754,7 +761,7 @@
       const group = new THREE.Group();
       const seat = new THREE.Mesh(
         new THREE.BoxGeometry(2.8, 0.1, 0.8),
-        new THREE.MeshStandardMaterial({ color: 0xc9b49a, roughness: 0.65 })
+        new THREE.MeshStandardMaterial({ color: 0x3b2f26, roughness: 0.65 })
       );
       seat.position.y = 0.45;
       seat.castShadow = true;
@@ -785,14 +792,14 @@
       c.width = 768;
       c.height = 140;
       const ctx = c.getContext('2d');
-      ctx.fillStyle = '#f4f3ef';
+      ctx.fillStyle = '#181920';
       ctx.fillRect(0, 0, c.width, c.height);
-      ctx.fillStyle = '#3d63b8';
+      ctx.fillStyle = '#d4a359';
       ctx.fillRect(0, 128, 120, 6);
-      ctx.fillStyle = '#1e1f22';
+      ctx.fillStyle = '#f3efe6';
       ctx.font = '600 44px "Noto Serif TC", serif';
       ctx.fillText(text, 0, 66);
-      ctx.fillStyle = '#6b7078';
+      ctx.fillStyle = '#a8a29e';
       ctx.font = '24px "Cormorant Garamond", serif';
       ctx.fillText(subtext, 0, 108);
 
@@ -920,17 +927,38 @@
         matboard.userData = { workId: work.id };
         group.add(matboard);
 
-        const artMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        const artMat = new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          roughness: 0.62,
+          metalness: 0.02,
+          emissive: new THREE.Color(0xffffff),
+          emissiveIntensity: 0.16
+        });
         const artPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.32, 1.65), artMat);
         artPlane.position.z = 0.048;
         artPlane.userData = { workId: work.id };
         group.add(artPlane);
 
+        // Overhead museum track spotlight fixture aimed at the artwork
+        const fixture = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.06, 0.08, 0.22, 12),
+          new THREE.MeshStandardMaterial({ color: 0x111216, metalness: 0.7, roughness: 0.35 })
+        );
+        fixture.position.set(0, 2.85, 1.25);
+        fixture.rotation.x = Math.PI / 5;
+        group.add(fixture);
+
         // Museum wall placard centered below frame with artwork title & artist name
         const placardTex = createPlacardTexture(work, artist);
         const placard = new THREE.Mesh(
           new THREE.PlaneGeometry(0.68, 0.32),
-          new THREE.MeshBasicMaterial({ map: placardTex })
+          new THREE.MeshStandardMaterial({
+            map: placardTex,
+            roughness: 0.85,
+            emissive: new THREE.Color(0xffffff),
+            emissiveMap: placardTex,
+            emissiveIntensity: 0.14
+          })
         );
         placard.position.set(0, -frameH / 2 - 0.28, 0.01);
         placard.userData = { workId: work.id };
@@ -942,6 +970,7 @@
         texLoader.load(imgSrc, (tex) => {
           tex.encoding = THREE.sRGBEncoding;
           artMat.map = tex;
+          artMat.emissiveMap = tex;
           artMat.needsUpdate = true;
 
           if (tex.image && tex.image.width && tex.image.height) {
@@ -959,10 +988,12 @@
           }
         });
 
-        // Compute ideal viewing position 2.75m in front of artwork
+        // Compute ideal viewing position 2.75m in front of artwork & overhead spotlight position
         const normal = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry);
         const viewPos = pos.clone().addScaledVector(normal, 2.75);
         viewPos.y = 1.72;
+        const spotPos = pos.clone().addScaledVector(normal, 1.65);
+        spotPos.y = 5.45;
         // Camera forward is (-sin(yaw), 0, -cos(yaw)), so to face -normal we need yaw = atan2(normal.x, normal.z)
         const viewYaw = Math.atan2(normal.x, normal.z);
 
@@ -971,6 +1002,8 @@
           workId: work.id,
           mediumKey: work.mediumKey,
           group,
+          artPos: pos.clone(),
+          spotPos,
           viewPos,
           viewYaw
         });
@@ -986,6 +1019,14 @@
     }
 
     buildArtworkFrames();
+
+    // Dynamic pool of 6 focused museum SpotLights that illuminate the nearest & focused artworks
+    const artworkSpots = Array.from({ length: 6 }, () => {
+      const sp = new THREE.SpotLight(0xfff0d4, 2.6, 14, 0.44, 0.68, 1.35);
+      scene.add(sp);
+      scene.add(sp.target);
+      return sp;
+    });
 
     // Movement & Look Controls
     const keys = new Set();
@@ -1217,6 +1258,28 @@
       camera.rotation.order = 'YXZ';
       camera.rotation.y = player.yaw;
       camera.rotation.x = player.pitch;
+
+      // Focus the 6 SpotLights on the nearest artworks (prioritizing current tour/focused artwork)
+      if (artworkNodes.length > 0) {
+        const ranked = artworkNodes
+          .map((n, i) => ({
+            node: n,
+            dist: i === tourIndex ? -1 : n.artPos.distanceToSquared(player.pos)
+          }))
+          .sort((a, b) => a.dist - b.dist);
+        for (let i = 0; i < artworkSpots.length; i++) {
+          const sp = artworkSpots[i];
+          const item = ranked[i];
+          if (item) {
+            sp.visible = true;
+            sp.position.copy(item.node.spotPos);
+            sp.target.position.copy(item.node.artPos);
+            sp.intensity = i === 0 ? 3.1 : 2.3;
+          } else {
+            sp.visible = false;
+          }
+        }
+      }
 
       renderer.render(scene, camera);
     }
