@@ -86,8 +86,8 @@ window.EXHIBITION_DATA = {
     },
     {
       id: 'artist-2',
-      name: '潘玉如',
-      enName: 'Yu-Ju Pan',
+      name: '潘韻如',
+      enName: 'Yun-Ju Pan',
       avatar: 'assets/avatar-2-pan.jpg',
       role: '柔美水彩渲染・甜點與幻想插畫・彩色原子筆排線',
       bio: '輔仁大學應用美術系設計繪畫課成員。擅長以細膩溫柔的筆調描繪人物神韻與日常光影，無論是水彩的詩意渲染、麥克筆對甜點與鱗片質感的飽滿刻畫，或是彩色原子筆的復古排線，皆展現出豐富的情感層次與色彩敏銳度。',

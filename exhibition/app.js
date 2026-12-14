@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const STORAGE_KEY = 'fju_exhibition_v7';
+  const STORAGE_KEY = 'fju_exhibition_v8';
   const MEDIUM_LABELS = {
     pen: '原子筆畫 · Ballpoint Pen',
     marker: '麥克筆 · Marker',
