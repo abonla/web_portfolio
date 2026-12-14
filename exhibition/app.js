@@ -254,7 +254,7 @@
       const mediums = Array.from(new Set((artist.works || []).map((w) => w.medium))).join(' / ');
 
       const avatarHtml = artist.avatar
-        ? `<img src="${escapeAttr(artist.avatar)}" alt="${escapeAttr(artist.name)}" loading="lazy" />`
+        ? `<img src="${escapeAttr(artist.avatar)}" alt="${escapeAttr(artist.name)}" loading="lazy" decoding="async" />`
         : escapeHtml(artist.name.slice(0, 1));
 
       card.innerHTML = `
@@ -318,7 +318,7 @@
 
       card.innerHTML = `
         <div class="work-thumb-wrap">
-          <img src="${imgSrc}" alt="${escapeHtml(work.title)}" loading="lazy" />
+          <img src="${imgSrc}" alt="${escapeHtml(work.title)}" loading="lazy" decoding="async" />
           <span class="work-medium-badge" data-medium="${escapeAttr(work.mediumKey)}">${escapeHtml(work.medium)}</span>
           <span class="work-zoom-hint">🔍 點擊放大賞析</span>
         </div>
@@ -328,7 +328,7 @@
             <span class="work-size">${escapeHtml(work.size || '')}</span>
           </div>
           <div class="work-author-row">
-            ${artist.avatar ? `<img class="work-author-avatar" src="${escapeAttr(artist.avatar)}" alt="${escapeAttr(artist.name)}" loading="lazy" />` : ''}
+            ${artist.avatar ? `<img class="work-author-avatar" src="${escapeAttr(artist.avatar)}" alt="${escapeAttr(artist.name)}" loading="lazy" decoding="async" />` : ''}
             <span class="work-author-name">作者：<strong>${escapeHtml(artist.name)}</strong></span>
           </div>
           <div class="work-field">
@@ -880,6 +880,47 @@
       return tex;
     }
 
+    // Shared texture loader with concurrency-limited queue (4 at a time) + cache
+    const sharedTexLoader = new THREE.TextureLoader();
+    const texCache = new Map();
+    const texQueue = [];
+    let texInFlight = 0;
+
+    function pumpTexQueue() {
+      while (texInFlight < 4 && texQueue.length > 0) {
+        const job = texQueue.shift();
+        if (texCache.has(job.url)) {
+          job.onLoad(texCache.get(job.url));
+          continue;
+        }
+        texInFlight++;
+        sharedTexLoader.load(
+          job.url,
+          (tex) => {
+            tex.encoding = THREE.sRGBEncoding;
+            texCache.set(job.url, tex);
+            texInFlight--;
+            job.onLoad(tex);
+            pumpTexQueue();
+          },
+          undefined,
+          () => {
+            texInFlight--;
+            pumpTexQueue();
+          }
+        );
+      }
+    }
+
+    function loadTextureQueued(url, onLoad) {
+      if (texCache.has(url)) {
+        onLoad(texCache.get(url));
+        return;
+      }
+      texQueue.push({ url, onLoad });
+      pumpTexQueue();
+    }
+
     function buildArtworkFrames() {
       // Clear previous if refreshing
       artworkNodes.forEach((node) => scene.remove(node.group));
@@ -975,11 +1016,9 @@
         placard.userData = { workId: work.id };
         group.add(placard);
 
-        // Load artwork texture & adapt frame aspect ratio (portrait vs landscape)
+        // Load artwork texture via staggered queue & adapt frame aspect ratio (portrait vs landscape)
         const imgSrc = getWorkImageSrc(work, artist);
-        const texLoader = new THREE.TextureLoader();
-        texLoader.load(imgSrc, (tex) => {
-          tex.encoding = THREE.sRGBEncoding;
+        loadTextureQueued(imgSrc, (tex) => {
           artMat.map = tex;
           artMat.emissiveMap = tex;
           artMat.needsUpdate = true;
@@ -1026,7 +1065,6 @@
       const southSpan = Math.min(ROOM_W - 4.4, Math.max(0, (artists.length - 1) * 2.9));
       const ry = Math.PI;
       const normal = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry);
-      const texLoader = new THREE.TextureLoader();
 
       artists.forEach((artist, idx) => {
         const x = artists.length === 1 ? 0 : southSpan / 2 - (southSpan / (artists.length - 1)) * idx;
@@ -1058,8 +1096,7 @@
         group.add(avatarPlane);
 
         if (artist.avatar) {
-          texLoader.load(artist.avatar, (tex) => {
-            tex.encoding = THREE.sRGBEncoding;
+          loadTextureQueued(artist.avatar, (tex) => {
             avatarMat.map = tex;
             avatarMat.emissiveMap = tex;
             avatarMat.needsUpdate = true;
@@ -1483,6 +1520,7 @@
         g.add(topHair);
       }
 
+      g.userData.head = head;
       g.userData.legL = legL;
       g.userData.legR = legR;
       g.userData.armL = armL;
@@ -1825,6 +1863,11 @@
           workId,
           kind: 'walker',
           group,
+          mode: 'walk',
+          walkLeft: 1 + Math.floor(Math.random() * 2),
+          timer: 0,
+          benchSide: 1,
+          seatZ: -0.65,
           target: new THREE.Vector3((Math.random() - 0.5) * 14, 0, (Math.random() - 0.5) * 18),
           speed: 1.45 + Math.random() * 0.45,
           phase: Math.random() * Math.PI * 2
@@ -2207,27 +2250,118 @@
             }
           }
         } else if (c.kind === 'walker') {
-          const dist = c.group.position.distanceTo(c.target);
-          if (dist < 0.6) {
-            let tx = (Math.random() - 0.5) * (ROOM_W - 5);
-            let tz = (Math.random() - 0.5) * (ROOM_D - 5);
-            if (Math.abs(tx) < 2.2 && Math.abs(tz) < 2.2) tx = Math.sign(tx || 1) * 3.5;
-            c.target.set(tx, 0, tz);
+          const ud = c.group.userData;
+          c.timer += dt;
+
+          if (c.mode === 'walk' || c.mode === 'to_bench') {
+            const dist = c.group.position.distanceTo(c.target);
+            if (dist < 0.45) {
+              if (c.mode === 'walk') {
+                c.walkLeft -= 1;
+                if (c.walkLeft > 0) {
+                  let tx = (Math.random() - 0.5) * (ROOM_W - 5);
+                  let tz = (Math.random() - 0.5) * (ROOM_D - 5);
+                  if (Math.abs(tx) < 2.2 && Math.abs(tz) < 2.2) tx = Math.sign(tx || 1) * 3.5;
+                  c.target.set(tx, 0, tz);
+                } else {
+                  // Pick an available seat on either central bench
+                  const slots = [
+                    { side: -1, z: -0.65 },
+                    { side: -1, z: 0.65 },
+                    { side: 1, z: -0.65 },
+                    { side: 1, z: 0.65 }
+                  ];
+                  const free = slots.filter(
+                    (s) =>
+                      !roamCompanions.some(
+                        (o) =>
+                          o !== c &&
+                          o.kind === 'walker' &&
+                          (o.mode === 'to_bench' || o.mode === 'sit') &&
+                          o.benchSide === s.side &&
+                          Math.abs(o.seatZ - s.z) < 0.2
+                      )
+                  );
+                  const pick = (free.length > 0 ? free : slots)[Math.floor(Math.random() * (free.length || slots.length))];
+                  c.benchSide = pick.side;
+                  c.seatZ = pick.z;
+                  c.target.set(pick.side * 3.05, 0, pick.z);
+                  c.mode = 'to_bench';
+                }
+              } else {
+                // Sit down on the bench!
+                c.group.position.set(c.benchSide * 3.8, 0.28, c.seatZ);
+                c.mode = 'sit';
+                c.timer = 0;
+              }
+            }
+
+            if (c.mode !== 'sit') {
+              const dir = c.target.clone().sub(c.group.position);
+              dir.y = 0;
+              if (dir.lengthSq() > 0.001) {
+                dir.normalize();
+                const next = c.group.position.clone().addScaledVector(dir, c.speed * dt);
+                if (Math.abs(next.x) < 1.45 && Math.abs(next.z) < 1.05) {
+                  const tang = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
+                  if (tang.dot(c.group.position) < 0) tang.negate();
+                  c.group.position.addScaledVector(tang, c.speed * dt);
+                } else {
+                  c.group.position.copy(next);
+                }
+                const targetYaw = Math.atan2(dir.x, dir.z);
+                c.group.rotation.y += shortestAngleDiff(c.group.rotation.y, targetYaw) * Math.min(1, dt * 6);
+              }
+              const stride = Math.sin(now * 0.0085 + c.phase);
+              c.group.position.y = Math.abs(stride) * 0.04;
+              ud.legL.position.set(-0.12, 0.2, 0);
+              ud.legR.position.set(0.12, 0.2, 0);
+              ud.legL.rotation.x = stride * 0.45;
+              ud.legR.rotation.x = -stride * 0.45;
+              ud.armL.rotation.x = -stride * 0.35;
+              ud.armR.rotation.x = stride * 0.35;
+              if (ud.head) ud.head.rotation.set(0, 0, 0);
+            }
+          } else if (c.mode === 'sit') {
+            // Face inward toward the center aisle (or slightly toward a benchmate to chat!)
+            const neighbor = roamCompanions.find(
+              (o) => o !== c && o.kind === 'walker' && o.mode === 'sit' && o.benchSide === c.benchSide
+            );
+            const baseYaw = c.benchSide < 0 ? Math.PI / 2 : -Math.PI / 2;
+            const chatYaw = neighbor ? (c.seatZ < neighbor.seatZ ? (c.benchSide < 0 ? -0.35 : 0.35) : (c.benchSide < 0 ? 0.35 : -0.35)) : 0;
+            c.group.rotation.y += shortestAngleDiff(c.group.rotation.y, baseYaw + chatYaw * 0.5) * Math.min(1, dt * 6);
+
+            // Sitting leg pose on bench
+            ud.legL.position.set(-0.12, 0.24, 0.16);
+            ud.legR.position.set(0.12, 0.24, 0.16);
+            ud.legL.rotation.x = -Math.PI / 2;
+            ud.legR.rotation.x = -Math.PI / 2;
+
+            // Chatting / resting head & arm gestures
+            if (neighbor && ud.head) {
+              ud.head.rotation.y = chatYaw * 0.9 + Math.sin(now * 0.004 + c.phase) * 0.15;
+              ud.head.rotation.x = Math.sin(now * 0.007 + c.phase) * 0.12;
+              ud.armL.rotation.x = -0.35 + Math.sin(now * 0.006 + c.phase) * 0.28;
+              ud.armR.rotation.x = -0.15;
+            } else {
+              if (ud.head) ud.head.rotation.set(Math.sin(now * 0.002 + c.phase) * 0.08, Math.sin(now * 0.0015 + c.phase) * 0.2, 0);
+              ud.armL.rotation.x = -0.15;
+              ud.armR.rotation.x = -0.15;
+            }
+
+            if (c.timer > 8.5) {
+              c.group.position.set(c.benchSide * 3.05, 0, c.seatZ);
+              ud.legL.position.set(-0.12, 0.2, 0);
+              ud.legR.position.set(0.12, 0.2, 0);
+              ud.legL.rotation.x = 0;
+              ud.legR.rotation.x = 0;
+              if (ud.head) ud.head.rotation.set(0, 0, 0);
+              c.walkLeft = 2 + Math.floor(Math.random() * 2);
+              c.target.set((Math.random() - 0.5) * (ROOM_W - 6), 0, (Math.random() - 0.5) * (ROOM_D - 6));
+              c.mode = 'walk';
+              c.timer = 0;
+            }
           }
-          const dir = c.target.clone().sub(c.group.position);
-          dir.y = 0;
-          if (dir.lengthSq() > 0.001) {
-            dir.normalize();
-            c.group.position.addScaledVector(dir, c.speed * dt);
-            const targetYaw = Math.atan2(dir.x, dir.z);
-            c.group.rotation.y += shortestAngleDiff(c.group.rotation.y, targetYaw) * Math.min(1, dt * 6);
-          }
-          const stride = Math.sin(now * 0.0085 + c.phase);
-          c.group.position.y = Math.abs(stride) * 0.04;
-          c.group.userData.legL.rotation.x = stride * 0.45;
-          c.group.userData.legR.rotation.x = -stride * 0.45;
-          c.group.userData.armL.rotation.x = -stride * 0.35;
-          c.group.userData.armR.rotation.x = stride * 0.35;
         }
       }
 
