@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const STORAGE_KEY = 'fju_exhibition_v6';
+  const STORAGE_KEY = 'fju_exhibition_v7';
   const MEDIUM_LABELS = {
     pen: '原子筆畫 · Ballpoint Pen',
     marker: '麥克筆 · Marker',
@@ -1188,6 +1188,8 @@
       btn.addEventListener('pointerup', setOn(false));
       btn.addEventListener('pointerleave', setOn(false));
       btn.addEventListener('pointercancel', setOn(false));
+      btn.addEventListener('contextmenu', (ev) => ev.preventDefault());
+      btn.addEventListener('selectstart', (ev) => ev.preventDefault());
     });
 
     function handleCanvasClick(e) {
@@ -1535,10 +1537,136 @@
     });
   }
 
+  function initParallaxAndEffects() {
+    const progressEl = document.getElementById('scroll-progress');
+    const parallaxEls = document.querySelectorAll('.parallax-orb, .parallax-rings');
+    let ticking = false;
+
+    function updateScrollEffects() {
+      ticking = false;
+      const sy = window.scrollY || window.pageYOffset || 0;
+      const docH = document.documentElement.scrollHeight - window.innerHeight;
+      if (progressEl && docH > 0) {
+        progressEl.style.width = `${Math.min(100, Math.max(0, (sy / docH) * 100))}%`;
+      }
+      parallaxEls.forEach((el) => {
+        const speed = parseFloat(el.dataset.speed || '0.15');
+        el.style.transform = `translate3d(0, ${(-sy * speed).toFixed(1)}px, 0)`;
+      });
+    }
+
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (!ticking) {
+          ticking = true;
+          requestAnimationFrame(updateScrollEffects);
+        }
+      },
+      { passive: true }
+    );
+    updateScrollEffects();
+
+    // Subtle mouse parallax on hero concentric rings
+    const heroBanner = document.querySelector('.hero-banner');
+    const heroPrism = document.querySelector('.hero-prism');
+    if (heroBanner && heroPrism) {
+      heroBanner.addEventListener('pointermove', (e) => {
+        const rect = heroBanner.getBoundingClientRect();
+        const nx = (e.clientX - rect.left) / rect.width - 0.5;
+        const ny = (e.clientY - rect.top) / rect.height - 0.5;
+        heroPrism.style.setProperty('--mx', `${(-nx * 24).toFixed(1)}px`);
+        heroPrism.style.setProperty('--my', `${(-ny * 18).toFixed(1)}px`);
+      });
+      heroBanner.addEventListener('pointerleave', () => {
+        heroPrism.style.setProperty('--mx', '0px');
+        heroPrism.style.setProperty('--my', '0px');
+      });
+    }
+
+    // Floating golden glimmer dust particles in background
+    const pCanvas = document.getElementById('glimmer-particles');
+    if (pCanvas && pCanvas.getContext) {
+      const ctx = pCanvas.getContext('2d');
+      let pw = 0;
+      let ph = 0;
+      const resizeParticles = () => {
+        pw = pCanvas.width = window.innerWidth;
+        ph = pCanvas.height = window.innerHeight;
+      };
+      resizeParticles();
+      window.addEventListener('resize', resizeParticles);
+
+      const motes = Array.from({ length: 34 }, () => ({
+        x: Math.random() * (pw || 1200),
+        y: Math.random() * (ph || 800),
+        r: 0.9 + Math.random() * 1.9,
+        vy: 0.15 + Math.random() * 0.35,
+        vx: (Math.random() - 0.5) * 0.2,
+        phase: Math.random() * Math.PI * 2,
+        gold: Math.random() > 0.35
+      }));
+
+      function drawParticles(t) {
+        requestAnimationFrame(drawParticles);
+        if (document.hidden) return;
+        ctx.clearRect(0, 0, pw, ph);
+        for (let i = 0; i < motes.length; i++) {
+          const m = motes[i];
+          m.y -= m.vy;
+          m.x += m.vx + Math.sin(t * 0.0008 + m.phase) * 0.14;
+          if (m.y < -10) {
+            m.y = ph + 10;
+            m.x = Math.random() * pw;
+          }
+          if (m.x < -10) m.x = pw + 10;
+          if (m.x > pw + 10) m.x = -10;
+          const alpha = 0.18 + 0.36 * (0.5 + 0.5 * Math.sin(t * 0.0018 + m.phase));
+          ctx.fillStyle = m.gold
+            ? `rgba(212, 163, 89, ${alpha.toFixed(2)})`
+            : `rgba(243, 239, 230, ${(alpha * 0.7).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      requestAnimationFrame(drawParticles);
+    }
+
+    // Scroll-reveal animation for cards
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('is-revealed');
+              io.unobserve(entry.target);
+            }
+          });
+        },
+        { threshold: 0.08, rootMargin: '0px 0px -24px 0px' }
+      );
+      const observeCards = () => {
+        document.querySelectorAll('.editorial-card, .artist-card, .work-card').forEach((el) => {
+          if (!el.classList.contains('is-revealed')) {
+            el.classList.add('reveal-item');
+            io.observe(el);
+          }
+        });
+      };
+      observeCards();
+      const gridEl = document.getElementById('artworks-grid');
+      if (gridEl && 'MutationObserver' in window) {
+        new MutationObserver(observeCards).observe(gridEl, { childList: true });
+      }
+    }
+  }
+
   // Boot
   renderTexts();
   renderArtists();
   renderArtworks();
   initEvents();
+  initParallaxAndEffects();
   galleryApi = initVirtualGallery();
 })();
