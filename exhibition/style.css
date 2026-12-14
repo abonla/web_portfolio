@@ -1143,11 +1143,43 @@ section,
 }
 
 .modal-image-col {
+  position: relative;
   background: #0f172a;
   display: flex;
   align-items: center;
   justify-content: center;
   min-height: 340px;
+  overflow: hidden;
+  cursor: crosshair;
+}
+
+.modal-magnifier {
+  position: absolute;
+  width: 176px;
+  height: 176px;
+  border-radius: 10px;
+  border: 2px solid var(--accent-blue);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(255, 255, 255, 0.22);
+  background-repeat: no-repeat;
+  background-color: #0b0c10;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.modal-zoom-tip {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #f3efe6;
+  background: rgba(11, 12, 16, 0.78);
+  border: 1px solid rgba(212, 163, 89, 0.32);
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+  z-index: 3;
 }
 
 .modal-image-col img {
