@@ -1590,11 +1590,6 @@
           seed.position.set(Math.cos(ang) * 0.032, 0.132, Math.sin(ang) * 0.032);
           foodGroup.add(seed);
         }
-        // Extra top-half chunk that disappears on bite
-        const frontBite = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 10), bunMat);
-        frontBite.position.set(0.035, 0.075, 0.038);
-        foodGroup.add(frontBite);
-        biteStages.push(frontBite);
       } else if (itemType === 'boba' || itemType === 'soda') {
         const isBoba = itemType === 'boba';
         const cupMat = new THREE.MeshStandardMaterial({
