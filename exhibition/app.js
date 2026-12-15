@@ -1370,13 +1370,13 @@
     let firstPersonHand = null;
     let lastEatTrigger = 0;
 
-    // Web Audio API synthesizer (bird chirps, cat meows, dog barks, extinguisher spray, crowd murmur)
+    // Web Audio API synthesizer (eagle screech, ocean tide swells, cat meows, dog barks)
     let audioCtx = null;
-    let crowdGain = null;
-    let crowdFilter = null;
+    let noiseBuffer = null;
     let lastBirdSound = 0;
     let lastCatSound = 0;
     let lastDogSound = 0;
+    let lastOceanSound = 0;
 
     function ensureAudio() {
       if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
@@ -1386,111 +1386,201 @@
       if (audioCtx && audioCtx.state === 'suspended') {
         audioCtx.resume().catch(() => {});
       }
-      if (audioCtx && !crowdGain) {
-        const bufSize = audioCtx.sampleRate * 2;
-        const noiseBuf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
-        const data = noiseBuf.getChannelData(0);
+      if (audioCtx && !noiseBuffer) {
+        const bufSize = audioCtx.sampleRate * 4;
+        noiseBuffer = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
         let b0 = 0, b1 = 0, b2 = 0;
         for (let i = 0; i < bufSize; i++) {
           const w = Math.random() * 2 - 1;
           b0 = 0.997 * b0 + w * 0.029;
           b1 = 0.985 * b1 + w * 0.032;
           b2 = 0.95 * b2 + w * 0.048;
-          data[i] = (b0 + b1 + b2) * 0.6;
+          data[i] = (b0 + b1 + b2) * 0.55;
         }
-        const src = audioCtx.createBufferSource();
-        src.buffer = noiseBuf;
-        src.loop = true;
-        crowdFilter = audioCtx.createBiquadFilter();
-        crowdFilter.type = 'bandpass';
-        crowdFilter.frequency.value = 620;
-        crowdFilter.Q.value = 1.2;
-        crowdGain = audioCtx.createGain();
-        crowdGain.gain.value = 0;
-        src.connect(crowdFilter);
-        crowdFilter.connect(crowdGain);
-        crowdGain.connect(audioCtx.destination);
-        src.start();
       }
       return audioCtx;
     }
 
-    function playBirdChirp() {
+    function playEagleScreech() {
       const ctx = ensureAudio();
       if (!ctx || ctx.state !== 'running') return;
       const t = ctx.currentTime;
-      for (let i = 0; i < 2; i++) {
+
+      // Fierce raptor shriek: sharp upward attack -> piercing downward scream + raspy throat noise
+      const filt = ctx.createBiquadFilter();
+      filt.type = 'bandpass';
+      filt.frequency.setValueAtTime(2400, t);
+      filt.frequency.linearRampToValueAtTime(3100, t + 0.08);
+      filt.frequency.exponentialRampToValueAtTime(1450, t + 0.95);
+      filt.Q.value = 4.2;
+
+      const master = ctx.createGain();
+      master.gain.setValueAtTime(0.001, t);
+      master.gain.linearRampToValueAtTime(0.015, t + 0.045);
+      master.gain.setValueAtTime(0.011, t + 0.38);
+      master.gain.exponentialRampToValueAtTime(0.001, t + 1.05);
+
+      // Rough vocal-cord FM growl (55 Hz)
+      const fm = ctx.createOscillator();
+      const fmGain = ctx.createGain();
+      fm.frequency.value = 58;
+      fmGain.gain.value = 140;
+      fm.connect(fmGain);
+
+      [0, 19].forEach((detune) => {
         const osc = ctx.createOscillator();
-        const g = ctx.createGain();
-        osc.type = 'sine';
-        const s = t + i * 0.14;
-        osc.frequency.setValueAtTime(2400 + i * 350, s);
-        osc.frequency.exponentialRampToValueAtTime(3600, s + 0.05);
-        osc.frequency.exponentialRampToValueAtTime(2100, s + 0.11);
-        g.gain.setValueAtTime(0.001, s);
-        g.gain.linearRampToValueAtTime(0.055, s + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.001, s + 0.11);
-        osc.connect(g);
-        g.connect(ctx.destination);
-        osc.start(s);
-        osc.stop(s + 0.12);
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(2150 + detune, t);
+        osc.frequency.exponentialRampToValueAtTime(2980 + detune, t + 0.09);
+        osc.frequency.exponentialRampToValueAtTime(1380 + detune, t + 0.98);
+        fmGain.connect(osc.frequency);
+        osc.connect(filt);
+        osc.start(t);
+        osc.stop(t + 1.08);
+      });
+
+      // Raspy breathy air layer
+      if (noiseBuffer) {
+        const nSrc = ctx.createBufferSource();
+        nSrc.buffer = noiseBuffer;
+        const nGain = ctx.createGain();
+        nGain.gain.setValueAtTime(0.001, t);
+        nGain.gain.linearRampToValueAtTime(0.18, t + 0.06);
+        nGain.gain.exponentialRampToValueAtTime(0.001, t + 0.95);
+        nSrc.connect(nGain);
+        nGain.connect(filt);
+        nSrc.start(t);
+        nSrc.stop(t + 1.05);
       }
+
+      fm.start(t);
+      fm.stop(t + 1.08);
+      filt.connect(master);
+      master.connect(ctx.destination);
+    }
+
+    function playOceanWave() {
+      const ctx = ensureAudio();
+      if (!ctx || ctx.state !== 'running' || !noiseBuffer) return;
+      const t = ctx.currentTime;
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuffer;
+      const lpf = ctx.createBiquadFilter();
+      lpf.type = 'lowpass';
+      lpf.frequency.setValueAtTime(110, t);
+      lpf.frequency.exponentialRampToValueAtTime(520, t + 1.5);
+      lpf.frequency.exponentialRampToValueAtTime(120, t + 3.8);
+      lpf.Q.value = 0.7;
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.095, t + 1.35);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 3.9);
+
+      src.connect(lpf);
+      lpf.connect(g);
+      g.connect(ctx.destination);
+      src.start(t);
+      src.stop(t + 3.95);
+    }
+
+    let catAudioBuffer = null;
+    let catBufferLoading = false;
+    function loadCatBuffer(ctx) {
+      if (catAudioBuffer || catBufferLoading || !ctx) return;
+      catBufferLoading = true;
+      fetch('assets/cat-meow.wav')
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('HTTP ' + r.status))))
+        .then((buf) => ctx.decodeAudioData(buf))
+        .then((decoded) => {
+          catAudioBuffer = decoded;
+        })
+        .catch(() => {
+          catBufferLoading = false;
+        });
     }
 
     function playCatMeow() {
       const ctx = ensureAudio();
-      if (!ctx || ctx.state !== 'running') return;
-      const t = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const filt = ctx.createBiquadFilter();
-      const g = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(520, t);
-      osc.frequency.linearRampToValueAtTime(760, t + 0.16);
-      osc.frequency.exponentialRampToValueAtTime(410, t + 0.45);
-      filt.type = 'bandpass';
-      filt.frequency.value = 1150;
-      filt.Q.value = 1.4;
-      g.gain.setValueAtTime(0.001, t);
-      g.gain.linearRampToValueAtTime(0.08, t + 0.08);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.48);
-      osc.connect(filt);
-      filt.connect(g);
-      g.connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.5);
+      if (!ctx) return;
+      loadCatBuffer(ctx);
+      if (catAudioBuffer && ctx.state === 'running') {
+        const src = ctx.createBufferSource();
+        src.buffer = catAudioBuffer;
+        const g = ctx.createGain();
+        g.gain.value = 0.1;
+        src.connect(g);
+        g.connect(ctx.destination);
+        src.start();
+        return;
+      }
+      // Fallback: if decoded buffer isn't ready yet, retry once shortly after fetch completes
+      setTimeout(() => {
+        if (catAudioBuffer && audioCtx && audioCtx.state === 'running') {
+          const src = audioCtx.createBufferSource();
+          src.buffer = catAudioBuffer;
+          const g = audioCtx.createGain();
+          g.gain.value = 0.1;
+          src.connect(g);
+          g.connect(audioCtx.destination);
+          src.start();
+        }
+      }, 320);
     }
 
     function playDogBark() {
       const ctx = ensureAudio();
       if (!ctx || ctx.state !== 'running') return;
       const t = ctx.currentTime;
+
+      // Realistic punchy puppy "Woof! Woof!" with chesty pitch drop + breathy attack burst
       for (let i = 0; i < 2; i++) {
+        const s = t + i * 0.2;
         const osc = ctx.createOscillator();
-        const filt = ctx.createBiquadFilter();
+        const lpf = ctx.createBiquadFilter();
         const g = ctx.createGain();
-        const s = t + i * 0.18;
+
         osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(290, s);
-        osc.frequency.exponentialRampToValueAtTime(140, s + 0.12);
-        filt.type = 'lowpass';
-        filt.frequency.value = 820;
+        osc.frequency.setValueAtTime(240 + i * 25, s);
+        osc.frequency.exponentialRampToValueAtTime(105, s + 0.09);
+
+        lpf.type = 'lowpass';
+        lpf.frequency.setValueAtTime(1100, s);
+        lpf.frequency.exponentialRampToValueAtTime(340, s + 0.1);
+        lpf.Q.value = 2.2;
+
         g.gain.setValueAtTime(0.001, s);
-        g.gain.linearRampToValueAtTime(0.07, s + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.001, s + 0.13);
-        osc.connect(filt);
-        filt.connect(g);
+        g.gain.linearRampToValueAtTime(0.055, s + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.001, s + 0.105);
+
+        osc.connect(lpf);
+        lpf.connect(g);
         g.connect(ctx.destination);
         osc.start(s);
-        osc.stop(s + 0.14);
+        osc.stop(s + 0.12);
+
+        if (noiseBuffer) {
+          const nSrc = ctx.createBufferSource();
+          nSrc.buffer = noiseBuffer;
+          const nFilt = ctx.createBiquadFilter();
+          nFilt.type = 'bandpass';
+          nFilt.frequency.value = 680;
+          nFilt.Q.value = 1.5;
+          const nG = ctx.createGain();
+          nG.gain.setValueAtTime(0.001, s);
+          nG.gain.linearRampToValueAtTime(0.09, s + 0.01);
+          nG.gain.exponentialRampToValueAtTime(0.001, s + 0.085);
+          nSrc.connect(nFilt);
+          nFilt.connect(nG);
+          nG.connect(ctx.destination);
+          nSrc.start(s);
+          nSrc.stop(s + 0.095);
+        }
       }
     }
 
-    function updateCrowdAmbience(walkerCount) {
-      if (!audioCtx || !crowdGain || audioCtx.state !== 'running') return;
-      const target = walkerCount > 0 ? Math.min(0.14, 0.018 + walkerCount * 0.022) : 0;
-      crowdGain.gain.setTargetAtTime(target, audioCtx.currentTime, 0.35);
-    }
+    // Crowd murmur drone removed per user preference (no hollow background noise)
 
     function getCompanionSpec(work) {
       const id = work.id;
@@ -1504,13 +1594,13 @@
       if (id === 'w2-5') return { kind: 'mermaid' };
       if (id === 'w5-5') return { kind: 'fish', color: 0xea580c, accent: 0xfef3c7 };
       if (id === 'w4-4') return { kind: 'fish', color: 0x059669, accent: 0xf59e0b };
-      if (id === 'w4-5') return { kind: 'fish', color: 0x6d28d9, accent: 0xea580c };
+      if (id === 'w4-5') return { kind: 'leviathan' };
       if (id === 'w7-3') return { kind: 'fish', color: 0xf97316, accent: 0xfef08a };
       if (id === 'w3-1' || id === 'w5-1') return { kind: 'walker', style: 'fox', color: 0x1e3a8a };
       if (id === 'w5-2') return { kind: 'walker', style: 'duck', color: 0xffffff };
       if (id === 'w3-4' || id === 'w7-4') return { kind: 'walker', style: 'bear', color: 0x22c55e };
       if (id === 'w7-1') return { kind: 'walker', style: 'envy', color: 0x6d28d9 };
-      if (id === 'w5-4') return { kind: 'walker', style: 'paint', color: 0x0284c7 };
+      if (id === 'w5-4') return { kind: 'paint_tube' };
       if (id === 'w1-4') return { kind: 'walker', style: 'pearl', color: 0xca8a04 };
       if (id === 'w1-5') return { kind: 'walker', style: 'judith', color: 0xb45309 };
       if (id === 'w2-1') return { kind: 'walker', style: 'purple_girl', color: 0xa855f7 };
@@ -1524,7 +1614,6 @@
         camera.remove(firstPersonHand);
         firstPersonHand = null;
       }
-      updateCrowdAmbience(0);
       targetMood = DEFAULT_MOOD;
     }
 
@@ -1653,6 +1742,119 @@
       });
 
       g.userData.tail = tailGroup;
+      return g;
+    }
+
+    function buildLeviathanMesh() {
+      const g = new THREE.Group();
+      const purpleMat = new THREE.MeshStandardMaterial({
+        color: 0x6d28d9,
+        emissive: 0x3b0764,
+        emissiveIntensity: 0.25,
+        roughness: 0.45
+      });
+      const spikeMat = new THREE.MeshStandardMaterial({ color: 0x9f1239, roughness: 0.45 });
+      const jawMat = new THREE.MeshStandardMaterial({ color: 0x4c1d95, roughness: 0.5 });
+      const throatMat = new THREE.MeshStandardMaterial({
+        color: 0xea580c,
+        emissive: 0x9a3412,
+        emissiveIntensity: 0.45,
+        roughness: 0.4
+      });
+      const toothMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.35 });
+
+      // Wide open jaws + glowing orange throat + pointed teeth
+      const headGroup = new THREE.Group();
+      const upperJaw = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.16, 0.55), jawMat);
+      upperJaw.position.set(0, 0.22, 0.42);
+      upperJaw.rotation.x = -0.35;
+      const lowerJaw = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.14, 0.52), jawMat);
+      lowerJaw.position.set(0, -0.18, 0.4);
+      lowerJaw.rotation.x = 0.38;
+      const throat = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), throatMat);
+      throat.position.set(0, 0.02, 0.26);
+      headGroup.add(upperJaw, lowerJaw, throat);
+
+      // Teeth along upper & lower jaws
+      for (let t = -2; t <= 2; t++) {
+        const uTooth = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.12, 6), toothMat);
+        uTooth.rotation.x = Math.PI;
+        uTooth.position.set(t * 0.1, 0.1, 0.62);
+        const lTooth = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.12, 6), toothMat);
+        lTooth.position.set(t * 0.1, -0.06, 0.6);
+        headGroup.add(uTooth, lTooth);
+      }
+      g.add(headGroup);
+
+      // Undulating segmented serpent body with dorsal spikes
+      const segments = [];
+      for (let s = 0; s < 5; s++) {
+        const seg = new THREE.Group();
+        const r = 0.32 - s * 0.042;
+        const body = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), purpleMat);
+        body.scale.set(0.95, 0.95, 1.35);
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.24 - s * 0.02, 4), spikeMat);
+        spike.position.y = r + 0.08;
+        spike.rotation.x = -0.3;
+        seg.add(body, spike);
+        seg.position.set(0, 0, -s * 0.46);
+        g.add(seg);
+        segments.push(seg);
+      }
+
+      g.userData.segments = segments;
+      return g;
+    }
+
+    function buildPaintTubeMesh() {
+      const g = new THREE.Group();
+      const tubeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35, metalness: 0.25 });
+      const blueBandMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4 });
+      const redBandMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.4 });
+      const blobMat = new THREE.MeshStandardMaterial({
+        color: 0xfb7185,
+        emissive: 0x9f1239,
+        emissiveIntensity: 0.2,
+        roughness: 0.35
+      });
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
+
+      // Tilted paint tube body
+      const tubeGroup = new THREE.Group();
+      tubeGroup.position.set(0, 0.62, 0);
+      tubeGroup.rotation.z = 0.38;
+
+      const crimp = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 0.05), tubeMat);
+      crimp.position.y = 0.42;
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 0.72, 14), tubeMat);
+      body.castShadow = true;
+      const band1 = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.142, 0.1, 14), blueBandMat);
+      band1.position.y = 0.22;
+      const band2 = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.12, 0.08, 14), redBandMat);
+      band2.position.y = -0.16;
+      const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.12, 12), tubeMat);
+      nozzle.position.y = -0.4;
+      tubeGroup.add(crimp, body, band1, band2, nozzle);
+      g.add(tubeGroup);
+
+      // Cute squeezed paint creature emerging at the bottom!
+      const blob = new THREE.Group();
+      blob.position.set(0.18, 0.18, 0.05);
+      const blobBody = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 12), blobMat);
+      blobBody.scale.set(1.2, 0.85, 1.0);
+      blobBody.castShadow = true;
+      blob.add(blobBody);
+      [-0.08, 0.08].forEach((ex) => {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), redBandMat);
+        ear.position.set(ex, 0.14, 0.02);
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), eyeMat);
+        eye.position.set(ex * 0.75, 0.03, 0.155);
+        blob.add(ear, eye);
+      });
+      g.add(blob);
+
+      g.userData.tubeGroup = tubeGroup;
+      g.userData.blob = blob;
       return g;
     }
 
@@ -1896,11 +2098,95 @@
         const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), whiteMat);
         pearl.position.set(-0.22, 1.06, 0.05);
         g.add(blueBand, tailCloth, pearl);
-      } else if (style === 'judith' || style === 'purple_girl') {
-        const hairMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.65 });
-        const hair = new THREE.Mesh(new THREE.SphereGeometry(0.25, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.65), hairMat);
-        hair.position.y = 1.19;
-        g.add(hair);
+      } else if (style === 'judith') {
+        // Golden-blonde Baroque updo hair, golden-yellow gown with crimson trim & gleaming sword in right hand!
+        const blondeMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.5 });
+        const crownHair = new THREE.Mesh(new THREE.SphereGeometry(0.255, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.65), blondeMat);
+        crownHair.position.y = 1.21;
+        const bun = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), blondeMat);
+        bun.position.set(0, 1.38, -0.1);
+        const skirt = new THREE.Mesh(
+          new THREE.ConeGeometry(0.32, 0.5, 14),
+          new THREE.MeshStandardMaterial({ color: 0xca8a04, roughness: 0.55 })
+        );
+        skirt.position.y = 0.44;
+        const trimBand = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.22, 0.22, 0.06, 14),
+          new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.5 })
+        );
+        trimBand.position.y = 0.88;
+
+        // Sword held in right arm
+        const swordGroup = new THREE.Group();
+        swordGroup.position.set(0, -0.2, 0.05);
+        swordGroup.rotation.x = Math.PI / 3;
+        const hilt = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.016, 0.016, 0.14, 8),
+          new THREE.MeshStandardMaterial({ color: 0x78350f })
+        );
+        const guard = new THREE.Mesh(
+          new THREE.BoxGeometry(0.18, 0.025, 0.03),
+          new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.7, roughness: 0.25 })
+        );
+        guard.position.y = 0.07;
+        const blade = new THREE.Mesh(
+          new THREE.BoxGeometry(0.04, 0.62, 0.012),
+          new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.18 })
+        );
+        blade.position.y = 0.39;
+        swordGroup.add(hilt, guard, blade);
+        armR.add(swordGroup);
+
+        g.add(crownHair, bun, skirt, trimBand);
+      } else if (style === 'purple_girl') {
+        // Long flowing chestnut-brown hair with violet flowers, lavender dress & swirling purple petals
+        const hairMat = new THREE.MeshStandardMaterial({ color: 0x6b442a, roughness: 0.65 });
+        const crown = new THREE.Mesh(new THREE.SphereGeometry(0.255, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.65), hairMat);
+        crown.position.y = 1.2;
+        const backHair = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.78, 12), hairMat);
+        backHair.position.set(0, 0.92, -0.14);
+        backHair.rotation.x = 0.16;
+        const dressSkirt = new THREE.Mesh(
+          new THREE.ConeGeometry(0.32, 0.52, 14),
+          new THREE.MeshStandardMaterial({ color: 0xc4b5fd, roughness: 0.6 })
+        );
+        dressSkirt.position.y = 0.44;
+
+        // Violet flowers tucked in her hair
+        const flowerColors = [0x7e22ce, 0xa855f7, 0xc084fc];
+        [[-0.22, 1.24, 0.08], [0.22, 1.18, 0.06], [0.06, 1.36, 0.14], [-0.14, 1.02, -0.16]].forEach((fp, idx) => {
+          const fl = new THREE.Mesh(
+            new THREE.DodecahedronGeometry(0.055, 0),
+            new THREE.MeshStandardMaterial({
+              color: flowerColors[idx % flowerColors.length],
+              emissive: 0x581c87,
+              emissiveIntensity: 0.25
+            })
+          );
+          fl.position.set(fp[0], fp[1], fp[2]);
+          g.add(fl);
+        });
+
+        // Falling swirling purple petals aura around her
+        const petalGeo = new THREE.PlaneGeometry(0.085, 0.055);
+        const petals = [];
+        for (let p = 0; p < 24; p++) {
+          const pMat = new THREE.MeshBasicMaterial({
+            color: flowerColors[p % flowerColors.length],
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.85
+          });
+          const petal = new THREE.Mesh(petalGeo, pMat);
+          const ang = (p / 24) * Math.PI * 2;
+          const rad = 0.45 + (p % 4) * 0.28;
+          petal.position.set(Math.cos(ang) * rad, 0.2 + (p * 0.11) % 2.4, Math.sin(ang) * rad);
+          petal.userData = { rad, ang, speedY: 0.35 + (p % 5) * 0.08, phase: p * 0.7 };
+          g.add(petal);
+          petals.push(petal);
+        }
+        g.userData.petals = petals;
+        g.add(crown, backHair, dressSkirt);
       }
 
       if (style === 'fox') {
@@ -2567,6 +2853,10 @@
             jumpStart: new THREE.Vector3(),
             jumpEnd: new THREE.Vector3()
           });
+          lastCatSound = performance.now();
+          playCatMeow();
+        } else {
+          lastCatSound = performance.now();
           playCatMeow();
         }
       }
@@ -2592,7 +2882,37 @@
         const phase = Math.random() * Math.PI * 2;
         scene.add(group);
         roamCompanions.push({ workId, kind: 'bird', group, phase, speed: 0.55 });
-        playBirdChirp();
+        lastBirdSound = performance.now();
+        playEagleScreech();
+      } else if (spec.kind === 'leviathan') {
+        const group = buildLeviathanMesh();
+        const phase = Math.random() * Math.PI * 2;
+        scene.add(group);
+        roamCompanions.push({
+          workId,
+          kind: 'leviathan',
+          group,
+          phase,
+          speed: 0.34,
+          baseY: 2.8,
+          rx: 7.2,
+          rz: 9.5
+        });
+        lastOceanSound = performance.now();
+        playOceanWave();
+      } else if (spec.kind === 'paint_tube') {
+        const group = buildPaintTubeMesh();
+        const pt = pickSafeFloorPoint();
+        group.position.copy(pt);
+        scene.add(group);
+        roamCompanions.push({
+          workId,
+          kind: 'paint_tube',
+          group,
+          target: pickSafeFloorPoint(),
+          speed: 1.5,
+          phase: Math.random() * Math.PI * 2
+        });
       } else if (spec.kind === 'mermaid') {
         const group = buildMermaidMesh();
         const phase = Math.random() * Math.PI * 2;
@@ -2607,6 +2927,8 @@
           rx: 6.2,
           rz: 8.5
         });
+        lastOceanSound = performance.now();
+        playOceanWave();
       } else if (spec.kind === 'fish') {
         const group = buildFishMesh(spec.color, spec.accent);
         const phase = Math.random() * Math.PI * 2;
@@ -2621,6 +2943,8 @@
           rx: 5.5 + Math.random() * 3.5,
           rz: 6.5 + Math.random() * 4.5
         });
+        lastOceanSound = performance.now();
+        playOceanWave();
       } else {
         spawnWalker(workId, spec.style, spec.color);
       }
@@ -2857,6 +3181,36 @@
           const flap = Math.sin(now * 0.011 + c.phase) * 0.55;
           c.group.userData.leftWing.rotation.z = flap;
           c.group.userData.rightWing.rotation.z = -flap;
+        } else if (c.kind === 'leviathan') {
+          const t = now * 0.001 * c.speed + c.phase;
+          const nx = Math.cos(t) * c.rx;
+          const nz = Math.sin(t * 1.1) * c.rz;
+          const ny = c.baseY + Math.sin(t * 1.8) * 0.45;
+          const dx = -Math.sin(t) * c.rx * c.speed;
+          const dz = Math.cos(t * 1.1) * c.rz * 1.1 * c.speed;
+          c.group.position.set(nx, ny, nz);
+          c.group.rotation.y = Math.atan2(dx, dz);
+          const segs = c.group.userData.segments || [];
+          segs.forEach((seg, idx) => {
+            seg.position.x = Math.sin(now * 0.006 - idx * 0.7 + c.phase) * 0.16;
+            seg.position.y = Math.cos(now * 0.005 - idx * 0.6 + c.phase) * 0.08;
+          });
+        } else if (c.kind === 'paint_tube') {
+          if (c.group.position.distanceTo(c.target) < 0.5) {
+            c.target.copy(pickSafeFloorPoint());
+          }
+          const prev = c.group.position.clone();
+          moveFloorAgent(c, c.target, c.speed, dt, 0);
+          const moved = c.group.position.clone().sub(prev);
+          moved.y = 0;
+          if (moved.lengthSq() > 0.00001) {
+            c.group.rotation.y += shortestAngleDiff(c.group.rotation.y, Math.atan2(moved.x, moved.z)) * Math.min(1, dt * 6);
+          }
+          const hop = Math.abs(Math.sin(now * 0.007 + c.phase));
+          c.group.position.y = hop * 0.16;
+          if (c.group.userData.tubeGroup) {
+            c.group.userData.tubeGroup.rotation.z = 0.35 + Math.sin(now * 0.006 + c.phase) * 0.12;
+          }
         } else if (c.kind === 'fish') {
           const t = now * 0.001 * c.speed + c.phase;
           const nx = Math.cos(t) * c.rx;
@@ -3010,6 +3364,20 @@
           const ud = c.group.userData;
           c.timer += dt;
 
+          // Animate falling purple flower petals if this character has them (Purple Flower Maiden)
+          if (ud.petals) {
+            for (let p = 0; p < ud.petals.length; p++) {
+              const pt = ud.petals[p];
+              const pu = pt.userData;
+              pt.position.y -= pu.speedY * dt;
+              if (pt.position.y < 0.05) pt.position.y = 2.55;
+              const swirl = now * 0.0014 + pu.phase;
+              pt.position.x = Math.cos(pu.ang + swirl * 0.4) * pu.rad + Math.sin(swirl * 2) * 0.08;
+              pt.position.z = Math.sin(pu.ang + swirl * 0.4) * pu.rad + Math.cos(swirl * 1.7) * 0.08;
+              pt.rotation.set(swirl * 1.8, swirl * 2.2, swirl * 1.3);
+            }
+          }
+
           if (c.mode === 'walk' || c.mode === 'to_bench') {
             const dist = c.group.position.distanceTo(c.target);
             if (dist < 0.45) {
@@ -3115,28 +3483,31 @@
       // Prevent floor characters from walking through one another
       resolveFloorAgentCollisions();
 
-      // Periodic ambient sounds for birds, cats, dogs & bustling gallery crowd scaled by walker count
-      let hasBird = false, hasCat = false, hasDog = false, walkerCount = 0;
+      // Periodic ambient sounds for eagle screech, ocean tide swells, cat meows & dog barks
+      let hasBird = false, hasCat = false, hasDog = false, hasSea = false;
       for (let i = 0; i < roamCompanions.length; i++) {
         const k = roamCompanions[i].kind;
         if (k === 'bird') hasBird = true;
         else if (k === 'cat') hasCat = true;
         else if (k === 'dog') hasDog = true;
-        else if (k === 'walker') walkerCount++;
+        else if (k === 'fish' || k === 'leviathan') hasSea = true;
       }
-      if (hasBird && now - lastBirdSound > 5800) {
+      if (hasBird && now - lastBirdSound > 35000) {
         lastBirdSound = now;
-        playBirdChirp();
+        playEagleScreech();
       }
-      if (hasCat && now - lastCatSound > 7200) {
+      if (hasSea && now - lastOceanSound > 6800) {
+        lastOceanSound = now;
+        playOceanWave();
+      }
+      if (hasCat && now - lastCatSound > 38000) {
         lastCatSound = now;
         playCatMeow();
       }
-      if (hasDog && now - lastDogSound > 6400) {
+      if (hasDog && now - lastDogSound > 35000) {
         lastDogSound = now;
         playDogBark();
       }
-      updateCrowdAmbience(walkerCount);
 
       if (firstPersonHand) {
         const isExtinguisher = firstPersonHand.userData.itemType === 'extinguisher';
