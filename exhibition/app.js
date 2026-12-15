@@ -2328,9 +2328,9 @@
     }
 
     function clampOutsideObstacles(pos, ignoreBenchSide) {
-      const obstacles = [{ cx: 0, cz: 0, hw: 1.58, hd: 1.18 }];
-      if (ignoreBenchSide !== -1) obstacles.push({ cx: -3.8, cz: 0, hw: 0.82, hd: 1.75 });
-      if (ignoreBenchSide !== 1) obstacles.push({ cx: 3.8, cz: 0, hw: 0.82, hd: 1.75 });
+      const obstacles = [{ cx: 0, cz: 0, hw: 1.52, hd: 1.12 }];
+      if (ignoreBenchSide !== -1) obstacles.push({ cx: -3.8, cz: 0, hw: 0.78, hd: 1.72 });
+      if (ignoreBenchSide !== 1) obstacles.push({ cx: 3.8, cz: 0, hw: 0.78, hd: 1.72 });
       for (let i = 0; i < obstacles.length; i++) {
         const ob = obstacles[i];
         const dx = pos.x - ob.cx;
@@ -2346,45 +2346,103 @@
       pos.z = Math.max(-ROOM_D / 2 + 1.4, Math.min(ROOM_D / 2 - 1.4, pos.z));
     }
 
-    function segmentHitsBox(ax, az, bx, bz, cx, cz, hw, hd) {
-      let tmin = 0;
-      let tmax = 1;
-      const dx = bx - ax;
-      const dz = bz - az;
-      const checkAxis = (p, q, minB, maxB) => {
-        if (Math.abs(q) < 1e-6) return p >= minB && p <= maxB;
-        let t1 = (minB - p) / q;
-        let t2 = (maxB - p) / q;
-        if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
-        tmin = Math.max(tmin, t1);
-        tmax = Math.min(tmax, t2);
-        return tmin <= tmax;
-      };
-      return checkAxis(ax, dx, cx - hw, cx + hw) && checkAxis(az, dz, cz - hd, cz + hd);
+    function getAgentRadius(c) {
+      if (c.kind === 'cat' || c.kind === 'dog') return 0.34;
+      if (c.workId === 'w1-1-sully') return 0.62;
+      if (c.workId === 'w1-1-mike') return 0.32;
+      return 0.44;
     }
 
-    // Shared floor movement with automatic corner detour around the central pedestal & benches
+    // Shared floor movement: repulsive steering around pedestal, benches & other characters + progress watchdog
     function moveFloorAgent(agent, target, speed, dt, ignoreBenchSide) {
       const pos = agent.group.position;
-      let steerTarget = target;
+      const toT = target.clone().sub(pos);
+      toT.y = 0;
+      const dist = toT.length();
+      if (dist < 0.001) return 0;
 
-      // If direct line to target crosses the central pedestal, route via a clean side waypoint
-      if (segmentHitsBox(pos.x, pos.z, target.x, target.z, 0, 0, 1.65, 1.25)) {
-        const goNorth = pos.z + target.z < 0;
-        const sideZ = goNorth ? -1.75 : 1.75;
-        const sideX = pos.x >= 0 ? 1.95 : -1.95;
-        steerTarget = new THREE.Vector3(Math.abs(pos.x) < 1.65 ? sideX : 0, 0, sideZ);
+      const steer = toT.clone().divideScalar(dist);
+
+      const obstacles = [{ id: 'ped', cx: 0, cz: 0, hw: 1.52, hd: 1.12 }];
+      if (ignoreBenchSide !== -1) obstacles.push({ id: 'bL', cx: -3.8, cz: 0, hw: 0.78, hd: 1.72 });
+      if (ignoreBenchSide !== 1) obstacles.push({ id: 'bR', cx: 3.8, cz: 0, hw: 0.78, hd: 1.72 });
+
+      for (let i = 0; i < obstacles.length; i++) {
+        const ob = obstacles[i];
+        const qx = Math.max(ob.cx - ob.hw, Math.min(ob.cx + ob.hw, pos.x));
+        const qz = Math.max(ob.cz - ob.hd, Math.min(ob.cz + ob.hd, pos.z));
+        let rx = pos.x - qx;
+        let rz = pos.z - qz;
+        const d = Math.hypot(rx, rz);
+        const sense = 0.85;
+        if (d < sense) {
+          if (d < 0.001) {
+            rx = pos.x - ob.cx;
+            rz = pos.z - ob.cz;
+            const dl = Math.hypot(rx, rz) || 1;
+            rx /= dl;
+            rz /= dl;
+          } else {
+            rx /= d;
+            rz /= d;
+          }
+          const w = (sense - d) / sense;
+          // Push outward from obstacle surface
+          steer.x += rx * w * 2.4;
+          steer.z += rz * w * 2.4;
+          // Tangential flow around obstacle (lock direction per obstacle so it never oscillates)
+          if (agent._detourId !== ob.id) {
+            agent._detourId = ob.id;
+            const cross = rx * steer.z - rz * steer.x;
+            agent._detourSign = cross >= 0 ? 1 : -1;
+          }
+          steer.x += -rz * agent._detourSign * w * 1.9;
+          steer.z += rx * agent._detourSign * w * 1.9;
+        } else if (agent._detourId === ob.id && d > sense + 0.25) {
+          agent._detourId = null;
+        }
       }
 
-      const diff = steerTarget.clone().sub(pos);
-      diff.y = 0;
-      const dist = diff.length();
-      if (dist > 0.001) {
-        const dir = diff.divideScalar(dist);
-        pos.addScaledVector(dir, Math.min(dist, speed * dt));
+      // Steer around other floor characters before colliding
+      const myR = getAgentRadius(agent);
+      for (let i = 0; i < roamCompanions.length; i++) {
+        const other = roamCompanions[i];
+        if (other === agent || other.group.position.y >= 0.2 || other.mode === 'sit') continue;
+        if (other.kind !== 'walker' && other.kind !== 'dog' && other.kind !== 'cat') continue;
+        const dx = pos.x - other.group.position.x;
+        const dz = pos.z - other.group.position.z;
+        const d = Math.hypot(dx, dz);
+        const avoidR = myR + getAgentRadius(other) + 0.55;
+        if (d > 0.001 && d < avoidR) {
+          const w = (avoidR - d) / avoidR;
+          steer.x += (dx / d) * w * 1.8;
+          steer.z += (dz / d) * w * 1.8;
+        }
+      }
+
+      const sl = Math.hypot(steer.x, steer.z);
+      if (sl > 0.001) {
+        pos.x += (steer.x / sl) * Math.min(dist, speed * dt);
+        pos.z += (steer.z / sl) * Math.min(dist, speed * dt);
       }
 
       clampOutsideObstacles(pos, ignoreBenchSide);
+
+      // Progress watchdog: if stuck for > 1.0s, pick a new open point
+      if (!agent._watchPos) {
+        agent._watchPos = pos.clone();
+        agent._watchTime = 0;
+      }
+      agent._watchTime += dt;
+      if (agent._watchTime > 1.0) {
+        if (pos.distanceTo(agent._watchPos) < 0.35 && agent.mode !== 'to_bench' && agent.mode !== 'to_pedestal') {
+          target.copy(pickSafeFloorPoint());
+          agent._detourId = null;
+        }
+        agent._watchPos.copy(pos);
+        agent._watchTime = 0;
+      }
+
       return pos.distanceTo(target);
     }
 
@@ -2396,12 +2454,6 @@
             (c.kind === 'cat' && (c.mode === 'roam' || c.mode === 'to_pedestal' || c.mode === 'to_bench'))) &&
           c.group.position.y < 0.2
       );
-      const getRadius = (c) => {
-        if (c.kind === 'cat' || c.kind === 'dog') return 0.34;
-        if (c.workId === 'w1-1-sully') return 0.62;
-        if (c.workId === 'w1-1-mike') return 0.32;
-        return 0.44;
-      };
       for (let i = 0; i < floorAgents.length; i++) {
         for (let j = i + 1; j < floorAgents.length; j++) {
           const a = floorAgents[i];
@@ -2409,7 +2461,7 @@
           const dx = b.group.position.x - a.group.position.x;
           const dz = b.group.position.z - a.group.position.z;
           const distSq = dx * dx + dz * dz;
-          const minDist = getRadius(a) + getRadius(b);
+          const minDist = getAgentRadius(a) + getAgentRadius(b);
           if (distSq < minDist * minDist) {
             const dist = Math.sqrt(distSq) || 0.001;
             const push = (minDist - dist) * 0.52;
