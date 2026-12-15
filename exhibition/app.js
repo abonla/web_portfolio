@@ -546,6 +546,120 @@
     dirLight.shadow.camera.bottom = -12;
     scene.add(dirLight);
 
+    // Dynamic Watercolor Wash Mist Sprites + Ambient Mood Target
+    const DEFAULT_MOOD = {
+      bg: new THREE.Color(0x090a0e),
+      sky: new THREE.Color(0x2a3347),
+      ground: new THREE.Color(0x0b0a09),
+      hemiInt: 0.22,
+      fogNear: 14,
+      fogFar: 38,
+      mistOpacity: 0,
+      c1: new THREE.Color(0xd4a359),
+      c2: new THREE.Color(0x6d4c7d)
+    };
+    const activeMood = {
+      bg: DEFAULT_MOOD.bg.clone(),
+      sky: DEFAULT_MOOD.sky.clone(),
+      ground: DEFAULT_MOOD.ground.clone(),
+      hemiInt: DEFAULT_MOOD.hemiInt,
+      fogNear: DEFAULT_MOOD.fogNear,
+      fogFar: DEFAULT_MOOD.fogFar,
+      mistOpacity: 0,
+      c1: DEFAULT_MOOD.c1.clone(),
+      c2: DEFAULT_MOOD.c2.clone()
+    };
+    let targetMood = DEFAULT_MOOD;
+
+    function createMistTexture() {
+      const mc = document.createElement('canvas');
+      mc.width = 128;
+      mc.height = 128;
+      const mctx = mc.getContext('2d');
+      const grad = mctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+      grad.addColorStop(0, 'rgba(255,255,255,0.65)');
+      grad.addColorStop(0.45, 'rgba(255,255,255,0.22)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      mctx.fillStyle = grad;
+      mctx.fillRect(0, 0, 128, 128);
+      return new THREE.CanvasTexture(mc);
+    }
+
+    const mistTex = createMistTexture();
+    const mistClouds = Array.from({ length: 18 }, (_, i) => {
+      const mat = new THREE.SpriteMaterial({
+        map: mistTex,
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      const sp = new THREE.Sprite(mat);
+      const scale = 4.2 + (i % 4) * 1.4;
+      sp.scale.set(scale * 1.35, scale * 0.85, 1);
+      sp.position.set(
+        ((i * 7) % 18) - 9,
+        1.1 + (i % 5) * 0.55,
+        ((i * 11) % 24) - 12
+      );
+      scene.add(sp);
+      return { sprite: sp, mat, phase: i * 0.9, baseX: sp.position.x, baseZ: sp.position.z, baseY: sp.position.y };
+    });
+
+    function hasWhiteBackground(img) {
+      if (!img || !img.width || !img.height) return false;
+      try {
+        const c = document.createElement('canvas');
+        c.width = 16;
+        c.height = 16;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0, 16, 16);
+        const data = ctx.getImageData(0, 0, 16, 16).data;
+        let whiteCount = 0;
+        let edgeTotal = 0;
+        for (let y = 0; y < 16; y++) {
+          for (let x = 0; x < 16; x++) {
+            if (x === 0 || x === 15 || y === 0 || y === 15) {
+              const idx = (y * 16 + x) * 4;
+              const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+              const max = Math.max(r, g, b);
+              const min = Math.min(r, g, b);
+              edgeTotal++;
+              if (min > 205 && (max - min) < 28) whiteCount++;
+            }
+          }
+        }
+        return whiteCount / edgeTotal > 0.55;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function setGalleryMoodForWork(work, artist) {
+      const imgSrc = work && artist ? getWorkImageSrc(work, artist) : '';
+      const cachedTex = imgSrc ? texCache.get(imgSrc) : null;
+      const whiteBg = cachedTex ? hasWhiteBackground(cachedTex.image) : false;
+
+      if (!whiteBg && work && work.mediumKey === 'watercolor' && Array.isArray(work.palette) && work.palette.length > 0) {
+        const c1 = new THREE.Color(work.palette[0]);
+        const c2 = new THREE.Color(work.palette[1] || work.palette[0]);
+        targetMood = {
+          bg: DEFAULT_MOOD.bg.clone().lerp(c1, 0.22),
+          sky: c1.clone().lerp(c2, 0.4),
+          ground: c2.clone().multiplyScalar(0.35),
+          hemiInt: 0.34,
+          fogNear: 12.5,
+          fogFar: 36,
+          mistOpacity: 0.085,
+          c1,
+          c2
+        };
+      } else {
+        targetMood = DEFAULT_MOOD;
+      }
+    }
+
     // Central sculpture hero spotlight
     const centerSpot = new THREE.SpotLight(0xffe7c2, 2.4, 16, 0.48, 0.7, 1.3);
     centerSpot.position.set(0, 6.4, 1.4);
@@ -1251,30 +1365,155 @@
       }
     }
 
-    // --- Interactive 3D Gallery Companions & First-Person Food/Drink Hand ---
+    // --- Interactive 3D Gallery Companions, Audio Ambience & First-Person Props ---
     const roamCompanions = [];
     let firstPersonHand = null;
     let lastEatTrigger = 0;
 
+    // Web Audio API synthesizer (bird chirps, cat meows, dog barks, extinguisher spray, crowd murmur)
+    let audioCtx = null;
+    let crowdGain = null;
+    let crowdFilter = null;
+    let lastBirdSound = 0;
+    let lastCatSound = 0;
+    let lastDogSound = 0;
+
+    function ensureAudio() {
+      if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      if (audioCtx && !crowdGain) {
+        const bufSize = audioCtx.sampleRate * 2;
+        const noiseBuf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+        const data = noiseBuf.getChannelData(0);
+        let b0 = 0, b1 = 0, b2 = 0;
+        for (let i = 0; i < bufSize; i++) {
+          const w = Math.random() * 2 - 1;
+          b0 = 0.997 * b0 + w * 0.029;
+          b1 = 0.985 * b1 + w * 0.032;
+          b2 = 0.95 * b2 + w * 0.048;
+          data[i] = (b0 + b1 + b2) * 0.6;
+        }
+        const src = audioCtx.createBufferSource();
+        src.buffer = noiseBuf;
+        src.loop = true;
+        crowdFilter = audioCtx.createBiquadFilter();
+        crowdFilter.type = 'bandpass';
+        crowdFilter.frequency.value = 620;
+        crowdFilter.Q.value = 1.2;
+        crowdGain = audioCtx.createGain();
+        crowdGain.gain.value = 0;
+        src.connect(crowdFilter);
+        crowdFilter.connect(crowdGain);
+        crowdGain.connect(audioCtx.destination);
+        src.start();
+      }
+      return audioCtx;
+    }
+
+    function playBirdChirp() {
+      const ctx = ensureAudio();
+      if (!ctx || ctx.state !== 'running') return;
+      const t = ctx.currentTime;
+      for (let i = 0; i < 2; i++) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        const s = t + i * 0.14;
+        osc.frequency.setValueAtTime(2400 + i * 350, s);
+        osc.frequency.exponentialRampToValueAtTime(3600, s + 0.05);
+        osc.frequency.exponentialRampToValueAtTime(2100, s + 0.11);
+        g.gain.setValueAtTime(0.001, s);
+        g.gain.linearRampToValueAtTime(0.055, s + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, s + 0.11);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(s);
+        osc.stop(s + 0.12);
+      }
+    }
+
+    function playCatMeow() {
+      const ctx = ensureAudio();
+      if (!ctx || ctx.state !== 'running') return;
+      const t = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const filt = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(520, t);
+      osc.frequency.linearRampToValueAtTime(760, t + 0.16);
+      osc.frequency.exponentialRampToValueAtTime(410, t + 0.45);
+      filt.type = 'bandpass';
+      filt.frequency.value = 1150;
+      filt.Q.value = 1.4;
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.08, t + 0.08);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.48);
+      osc.connect(filt);
+      filt.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.5);
+    }
+
+    function playDogBark() {
+      const ctx = ensureAudio();
+      if (!ctx || ctx.state !== 'running') return;
+      const t = ctx.currentTime;
+      for (let i = 0; i < 2; i++) {
+        const osc = ctx.createOscillator();
+        const filt = ctx.createBiquadFilter();
+        const g = ctx.createGain();
+        const s = t + i * 0.18;
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(290, s);
+        osc.frequency.exponentialRampToValueAtTime(140, s + 0.12);
+        filt.type = 'lowpass';
+        filt.frequency.value = 820;
+        g.gain.setValueAtTime(0.001, s);
+        g.gain.linearRampToValueAtTime(0.07, s + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, s + 0.13);
+        osc.connect(filt);
+        filt.connect(g);
+        g.connect(ctx.destination);
+        osc.start(s);
+        osc.stop(s + 0.14);
+      }
+    }
+
+    function updateCrowdAmbience(walkerCount) {
+      if (!audioCtx || !crowdGain || audioCtx.state !== 'running') return;
+      const target = walkerCount > 0 ? Math.min(0.14, 0.018 + walkerCount * 0.022) : 0;
+      crowdGain.gain.setTargetAtTime(target, audioCtx.currentTime, 0.35);
+    }
+
     function getCompanionSpec(work) {
       const id = work.id;
       if (id === 'w1-2' || id === 'w1-3') return { kind: 'hand', item: 'soda' };
+      if (id === 'w3-2') return { kind: 'hand', item: 'extinguisher' };
       if (id === 'w7-2') return { kind: 'hand', item: 'boba' };
       if (id === 'w3-3') return { kind: 'hand', item: 'burger' };
       if (id === 'w4-2') return { kind: 'hand', item: 'apple' };
       if (id === 'w2-3' || id === 'w3-5' || id === 'w4-3' || id === 'w5-3') return { kind: 'hand', item: 'cake' };
       if (id === 'w4-1') return { kind: 'bird' };
+      if (id === 'w2-5') return { kind: 'mermaid' };
       if (id === 'w5-5') return { kind: 'fish', color: 0xea580c, accent: 0xfef3c7 };
       if (id === 'w4-4') return { kind: 'fish', color: 0x059669, accent: 0xf59e0b };
       if (id === 'w4-5') return { kind: 'fish', color: 0x6d28d9, accent: 0xea580c };
       if (id === 'w7-3') return { kind: 'fish', color: 0xf97316, accent: 0xfef08a };
-      if (id === 'w2-4') return { kind: 'fish', color: 0xeab308, accent: 0x9333ea };
-      if (id === 'w3-1' || id === 'w5-1') return { kind: 'walker', style: 'fox', color: 0xea580c };
-      if (id === 'w5-2') return { kind: 'walker', style: 'duck', color: 0xfef3c7 };
-      if (id === 'w3-4' || id === 'w7-4') return { kind: 'walker', style: 'bear', color: 0x92400e };
-      if (id === 'w7-1') return { kind: 'walker', style: 'envy', color: 0x0284c7 };
-      if (id === 'w5-4') return { kind: 'walker', style: 'paint', color: 0xfb7185 };
-      if (id === 'w1-1') return { kind: 'walker', style: 'sonic', color: 0x2563eb };
+      if (id === 'w3-1' || id === 'w5-1') return { kind: 'walker', style: 'fox', color: 0x1e3a8a };
+      if (id === 'w5-2') return { kind: 'walker', style: 'duck', color: 0xffffff };
+      if (id === 'w3-4' || id === 'w7-4') return { kind: 'walker', style: 'bear', color: 0x22c55e };
+      if (id === 'w7-1') return { kind: 'walker', style: 'envy', color: 0x6d28d9 };
+      if (id === 'w5-4') return { kind: 'walker', style: 'paint', color: 0x0284c7 };
+      if (id === 'w1-4') return { kind: 'walker', style: 'pearl', color: 0xca8a04 };
+      if (id === 'w1-5') return { kind: 'walker', style: 'judith', color: 0xb45309 };
+      if (id === 'w2-1') return { kind: 'walker', style: 'purple_girl', color: 0xa855f7 };
       return { kind: 'walker', style: 'visitor', color: 0xd4a359 };
     }
 
@@ -1285,6 +1524,8 @@
         camera.remove(firstPersonHand);
         firstPersonHand = null;
       }
+      updateCrowdAmbience(0);
+      targetMood = DEFAULT_MOOD;
     }
 
     function buildBirdMesh() {
@@ -1415,6 +1656,124 @@
       return g;
     }
 
+    function buildMermaidMesh() {
+      const g = new THREE.Group();
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xf6d3b5, roughness: 0.55 });
+      const hairMat = new THREE.MeshStandardMaterial({ color: 0x6b3e26, roughness: 0.65 });
+      const goldMat = new THREE.MeshStandardMaterial({
+        color: 0xeab308,
+        emissive: 0x854d0e,
+        emissiveIntensity: 0.25,
+        roughness: 0.3,
+        metalness: 0.2
+      });
+      const finMat = new THREE.MeshStandardMaterial({
+        color: 0xfde047,
+        emissive: 0xca8a04,
+        emissiveIntensity: 0.2,
+        roughness: 0.35,
+        side: THREE.DoubleSide
+      });
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 14), skinMat);
+      head.position.set(0, 0.22, 0.24);
+      g.add(head);
+
+      // Flowing long brown hair
+      const hairTop = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.65), hairMat);
+      hairTop.position.set(0, 0.24, 0.22);
+      const hairFlow = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.58, 10), hairMat);
+      hairFlow.rotation.x = -Math.PI / 2.2;
+      hairFlow.position.set(0, 0.24, -0.04);
+      g.add(hairTop, hairFlow);
+
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.34, 12), skinMat);
+      torso.rotation.x = Math.PI / 2.4;
+      torso.position.set(0, 0.1, 0.04);
+      g.add(torso);
+
+      const goldTop = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.125, 0.11, 12), goldMat);
+      goldTop.rotation.x = Math.PI / 2.4;
+      goldTop.position.set(0, 0.12, 0.08);
+      g.add(goldTop);
+
+      // Golden scaly tail + single graceful ruffled mermaid tail fin
+      const tailBody = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.62, 12), goldMat);
+      tailBody.rotation.x = -Math.PI / 2;
+      tailBody.position.set(0, -0.02, -0.32);
+      g.add(tailBody);
+
+      const tailFin = new THREE.Group();
+      tailFin.position.set(0, -0.02, -0.62);
+      const singleFin = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.44, 6), finMat);
+      singleFin.rotation.x = -Math.PI / 2;
+      singleFin.scale.set(1.2, 1, 0.14);
+      singleFin.position.set(0, 0, -0.18);
+      tailFin.add(singleFin);
+      g.add(tailFin);
+
+      g.userData.tail = tailFin;
+      return g;
+    }
+
+    function buildDogMesh() {
+      const g = new THREE.Group();
+      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 });
+      const blackMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.65 });
+      const pinkMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.5 });
+
+      const bodyGroup = new THREE.Group();
+      g.add(bodyGroup);
+
+      const torso = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), whiteMat);
+      torso.scale.set(0.85, 0.85, 1.4);
+      torso.position.set(0, 0.25, 0);
+      torso.castShadow = true;
+      bodyGroup.add(torso);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 14), whiteMat);
+      head.position.set(0, 0.4, 0.24);
+      head.castShadow = true;
+      bodyGroup.add(head);
+
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 8), blackMat);
+      nose.position.set(0, 0.39, 0.39);
+      const tongue = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.045, 0.02), pinkMat);
+      tongue.position.set(0, 0.34, 0.37);
+      bodyGroup.add(nose, tongue);
+
+      [-0.14, 0.14].forEach((ex) => {
+        const ear = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.14, 0.08), whiteMat);
+        ear.position.set(ex, 0.42, 0.22);
+        ear.rotation.z = ex * 1.8;
+        bodyGroup.add(ear);
+      });
+
+      [-0.055, 0.055].forEach((ex) => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 8), blackMat);
+        eye.position.set(ex, 0.43, 0.365);
+        bodyGroup.add(eye);
+      });
+
+      const flLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.032, 0.22, 8), whiteMat);
+      flLeg.position.set(-0.09, 0.11, 0.14);
+      const frLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.032, 0.22, 8), whiteMat);
+      frLeg.position.set(0.09, 0.11, 0.14);
+      const blLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.034, 0.22, 8), whiteMat);
+      blLeg.position.set(-0.09, 0.11, -0.14);
+      const brLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.034, 0.22, 8), whiteMat);
+      brLeg.position.set(0.09, 0.11, -0.14);
+      bodyGroup.add(flLeg, frLeg, blLeg, brLeg);
+
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.22, 8), blackMat);
+      tail.position.set(0, 0.36, -0.26);
+      tail.rotation.x = -0.6;
+      bodyGroup.add(tail);
+
+      g.userData = { bodyGroup, flLeg, frLeg, blLeg, brLeg, tail };
+      return g;
+    }
+
     function buildWalkerMesh(style, color) {
       const g = new THREE.Group();
       const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.5 });
@@ -1423,15 +1782,23 @@
         style === 'duck' ? 0xffffff :
         style === 'bear' ? 0xb45309 :
         style === 'fox' ? 0xf97316 :
-        style === 'paint' ? 0xf8fafc : 0xfde68a;
+        style === 'sully' ? 0x2dd4bf :
+        style === 'mike' ? 0x84cc16 :
+        style === 'sonic' ? 0x2563eb :
+        style === 'paint' ? 0xf8fafc : 0xf6d3b5;
       const headMat = new THREE.MeshStandardMaterial({ color: headColor, roughness: 0.5 });
       const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 });
       const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
+      const legMat =
+        style === 'fox' ? new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.6 }) :
+        style === 'mike' ? new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.6 }) :
+        style === 'sully' ? headMat :
+        style === 'sonic' ? new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 }) : darkMat;
 
-      const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.4, 10), darkMat);
+      const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.4, 10), legMat);
       legL.position.set(-0.12, 0.2, 0);
       g.add(legL);
-      const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.4, 10), darkMat);
+      const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.4, 10), legMat);
       legR.position.set(0.12, 0.2, 0);
       g.add(legR);
 
@@ -1452,14 +1819,89 @@
       head.castShadow = true;
       g.add(head);
 
-      // Detailed eyes with white sclera / sparkle
-      [-0.085, 0.085].forEach((ex) => {
-        const eyeW = new THREE.Mesh(new THREE.SphereGeometry(style === 'envy' ? 0.068 : 0.045, 10, 10), whiteMat);
-        eyeW.position.set(ex, 1.18, 0.21);
-        const pupil = new THREE.Mesh(new THREE.SphereGeometry(style === 'envy' ? 0.045 : 0.028, 10, 10), darkMat);
-        pupil.position.set(ex, 1.18, 0.235);
-        g.add(eyeW, pupil);
-      });
+      // Detailed eyes (Mike gets ONE giant central eye!)
+      if (style === 'mike') {
+        torso.scale.set(1.25, 0.85, 1.15);
+        head.visible = false;
+        const eyeW = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 14), whiteMat);
+        eyeW.position.set(0, 0.78, 0.2);
+        const iris = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 12), new THREE.MeshStandardMaterial({ color: 0x059669 }));
+        iris.position.set(0, 0.78, 0.3);
+        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 10), darkMat);
+        pupil.position.set(0, 0.78, 0.34);
+        g.add(eyeW, iris, pupil);
+      } else {
+        [-0.085, 0.085].forEach((ex) => {
+          const eyeW = new THREE.Mesh(new THREE.SphereGeometry(style === 'envy' ? 0.068 : 0.045, 10, 10), whiteMat);
+          eyeW.position.set(ex, 1.18, 0.21);
+          const pupil = new THREE.Mesh(new THREE.SphereGeometry(style === 'envy' ? 0.045 : 0.028, 10, 10), darkMat);
+          pupil.position.set(ex, 1.18, 0.235);
+          g.add(eyeW, pupil);
+        });
+      }
+
+      if (style === 'sully') {
+        // Huge furry Sulley with purple spots & curved horns
+        torso.scale.set(1.45, 1.12, 1.25);
+        const spotMat = new THREE.MeshStandardMaterial({ color: 0x7e22ce, roughness: 0.7 });
+        [[-0.18, 0.75, -0.22], [0.22, 0.62, 0.18], [0, 0.85, -0.25]].forEach((sp) => {
+          const dot = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 8), spotMat);
+          dot.position.set(sp[0], sp[1], sp[2]);
+          g.add(dot);
+        });
+        [-0.15, 0.15].forEach((ex) => {
+          const horn = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.18, 8), new THREE.MeshStandardMaterial({ color: 0xeab308 }));
+          horn.position.set(ex, 1.4, 0.02);
+          horn.rotation.z = -ex * 1.5;
+          g.add(horn);
+        });
+        g.scale.setScalar(1.38);
+      } else if (style === 'mike') {
+        g.scale.setScalar(0.62);
+      } else if (style === 'sonic') {
+        // Blue head quills, tan muzzle, white gloves & red shoes
+        const tanMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.55 });
+        const belly = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 10), tanMat);
+        belly.position.set(0, 0.68, 0.13);
+        const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), tanMat);
+        muzzle.position.set(0, 1.12, 0.2);
+        for (let q = 0; q < 3; q++) {
+          const quill = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.34, 8), headMat);
+          quill.rotation.x = -Math.PI / 2.2 + q * 0.25;
+          quill.position.set(0, 1.22 - q * 0.1, -0.26);
+          g.add(quill);
+        }
+        g.add(belly, muzzle);
+        g.scale.setScalar(0.92);
+      } else if (style === 'betty') {
+        // Black curled bob hair, pink polka-dot dress, gold hoop earrings
+        const hairMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.45 });
+        const hairTop = new THREE.Mesh(new THREE.SphereGeometry(0.25, 14, 10, 0, Math.PI * 2, 0, Math.PI / 1.8), hairMat);
+        hairTop.position.y = 1.19;
+        const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.7, roughness: 0.25 });
+        [-0.24, 0.24].forEach((ex) => {
+          const curl = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 10), hairMat);
+          curl.position.set(ex, 1.1, -0.02);
+          const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.01, 6, 12), goldMat);
+          hoop.position.set(ex * 1.05, 1.08, 0.06);
+          g.add(curl, hoop);
+        });
+        g.add(hairTop);
+      } else if (style === 'pearl') {
+        // Blue & yellow headscarf matching Vermeer's Pearl Girl
+        const blueBand = new THREE.Mesh(new THREE.SphereGeometry(0.25, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x1d4ed8 }));
+        blueBand.position.y = 1.19;
+        const tailCloth = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.32, 0.08), new THREE.MeshStandardMaterial({ color: 0xeab308 }));
+        tailCloth.position.set(0, 1.02, -0.22);
+        const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), whiteMat);
+        pearl.position.set(-0.22, 1.06, 0.05);
+        g.add(blueBand, tailCloth, pearl);
+      } else if (style === 'judith' || style === 'purple_girl') {
+        const hairMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.65 });
+        const hair = new THREE.Mesh(new THREE.SphereGeometry(0.25, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.65), hairMat);
+        hair.position.y = 1.19;
+        g.add(hair);
+      }
 
       if (style === 'fox') {
         [-0.17, 0.17].forEach((ex) => {
@@ -1528,45 +1970,145 @@
       return g;
     }
 
+    function createRealisticHand(isLeft, skinMat, sleeveMat, cuffMat) {
+      const hg = new THREE.Group();
+      const s = isLeft ? -1 : 1; // Palm facing UP: left hand thumb on -X (outer), fingers on +X (inner); right hand mirrored
+
+      // Tapered forearm & sleeve cuff
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.052, 0.3, 14), sleeveMat);
+      arm.rotation.x = Math.PI / 2.8;
+      arm.rotation.z = -s * 0.14;
+      arm.position.set(-s * 0.035, -0.115, 0.14);
+      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.039, 0.039, 0.022, 14), cuffMat);
+      cuff.rotation.x = Math.PI / 2.8;
+      cuff.rotation.z = -s * 0.14;
+      cuff.position.set(-s * 0.015, -0.055, 0.052);
+      hg.add(arm, cuff);
+
+      // Wrist & sculpted organic palm supporting from underneath
+      const wrist = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 10), skinMat);
+      wrist.scale.set(1.1, 0.75, 1.0);
+      wrist.position.set(0, -0.032, 0.032);
+      hg.add(wrist);
+
+      const palm = new THREE.Mesh(new THREE.SphereGeometry(0.048, 14, 12), skinMat);
+      palm.scale.set(1.05, 0.48, 1.1);
+      palm.position.set(0, -0.022, -0.004);
+      hg.add(palm);
+
+      // Thenar muscle pad at thumb base
+      const thenarPad = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 10), skinMat);
+      thenarPad.scale.set(0.85, 0.75, 1.15);
+      thenarPad.position.set(s * 0.034, -0.012, 0.006);
+      hg.add(thenarPad);
+
+      // Opposable Thumb positioned outside the food/cup rim (no clipping!)
+      const thumbRoot = new THREE.Group();
+      thumbRoot.position.set(s * 0.054, -0.01, 0.004);
+      thumbRoot.rotation.set(-0.22, s * 0.25, -s * 0.36);
+      const thSeg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.0105, 0.0125, 0.036, 10), skinMat);
+      thSeg1.position.y = 0.018;
+      const thJoint = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 8), skinMat);
+      thJoint.position.y = 0.036;
+      const thTipGroup = new THREE.Group();
+      thTipGroup.position.y = 0.036;
+      thTipGroup.rotation.z = s * 0.44;
+      const thSeg2 = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0105, 0.028, 10), skinMat);
+      thSeg2.position.y = 0.014;
+      const thCap = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 8, 8), skinMat);
+      thCap.position.y = 0.028;
+      thTipGroup.add(thSeg2, thCap);
+      thumbRoot.add(thSeg1, thJoint, thTipGroup);
+      hg.add(thumbRoot);
+
+      // 4 Articulated Fingers curling around the opposite outer rim
+      const lengths = [0.92, 1.0, 0.94, 0.78];
+      for (let f = 0; f < 4; f++) {
+        const lenScale = lengths[f];
+        const fRoot = new THREE.Group();
+        fRoot.position.set(-s * 0.052, -0.016, -0.034 + f * 0.02);
+        fRoot.rotation.set((f - 1.5) * 0.05, 0, s * 0.34);
+
+        const knuckle = new THREE.Mesh(new THREE.SphereGeometry(0.0095, 8, 8), skinMat);
+        const seg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.0095, 0.036 * lenScale, 10), skinMat);
+        seg1.position.y = 0.018 * lenScale;
+        const midJoint = new THREE.Mesh(new THREE.SphereGeometry(0.0082, 8, 8), skinMat);
+        midJoint.position.y = 0.036 * lenScale;
+
+        const curlGroup = new THREE.Group();
+        curlGroup.position.y = 0.036 * lenScale;
+        curlGroup.rotation.z = -s * 0.56;
+        const seg2 = new THREE.Mesh(new THREE.CylinderGeometry(0.0068, 0.008, 0.03 * lenScale, 10), skinMat);
+        seg2.position.y = 0.015 * lenScale;
+        const tipCap = new THREE.Mesh(new THREE.SphereGeometry(0.0068, 8, 8), skinMat);
+        tipCap.position.y = 0.03 * lenScale;
+        curlGroup.add(seg2, tipCap);
+
+        fRoot.add(knuckle, seg1, midJoint, curlGroup);
+        hg.add(fRoot);
+      }
+      return hg;
+    }
+
     function buildFirstPersonHand(itemType) {
       const g = new THREE.Group();
-      const skinMat = new THREE.MeshStandardMaterial({ color: 0xf2c29b, roughness: 0.6 });
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xf0be96, roughness: 0.58 });
       const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.72 });
       const cuffMat = new THREE.MeshStandardMaterial({ color: 0xd4a359, roughness: 0.45, metalness: 0.25 });
 
-      // Left forearm & jacket cuff
-      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.056, 0.3, 12), sleeveMat);
-      arm.rotation.x = Math.PI / 3;
-      arm.rotation.z = -0.15;
-      arm.position.set(-0.04, -0.11, 0.13);
-      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.022, 12), cuffMat);
-      cuff.rotation.x = Math.PI / 3;
-      cuff.rotation.z = -0.15;
-      cuff.position.set(-0.015, -0.045, 0.045);
-      g.add(arm, cuff);
-
-      // Left palm + thumb (on right/inner side of left hand) + 4 curled fingers
-      const palm = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.058, 0.09), skinMat);
-      palm.position.set(0, -0.02, 0);
-      g.add(palm);
-
-      const thumb = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.014, 0.058, 8), skinMat);
-      thumb.position.set(0.048, 0.012, 0.01);
-      thumb.rotation.z = -0.55;
-      g.add(thumb);
-
-      for (let f = 0; f < 4; f++) {
-        const finger = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.011, 0.052, 8), skinMat);
-        finger.position.set(-0.044, 0.006, -0.026 + f * 0.018);
-        finger.rotation.z = 0.65;
-        g.add(finger);
+      if (itemType !== 'extinguisher') {
+        g.add(createRealisticHand(true, skinMat, sleeveMat, cuffMat));
       }
 
       // Food/Drink container with progressive bite-stages
       const foodGroup = new THREE.Group();
       const biteStages = [];
 
-      if (itemType === 'cake') {
+      if (itemType === 'extinguisher') {
+        // Two-handed Fire Extinguisher: left hand holds red cylinder, right hand aims black hose & silver nozzle!
+        const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.28, metalness: 0.2 });
+        const silverMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.75, roughness: 0.25 });
+        const hoseMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.7 });
+
+        const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.24, 16), redMat);
+        tank.position.set(0, 0.07, 0);
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.068, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), redMat);
+        dome.position.set(0, 0.19, 0);
+        const label = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.07, 0.07, 0.07, 16),
+          new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4 })
+        );
+        label.position.set(0, 0.1, 0);
+        const valve = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.045, 0.06), silverMat);
+        valve.position.set(0, 0.26, 0);
+        foodGroup.add(tank, dome, label, valve);
+
+        // Right articulated hand + hose + flared spray horn on right side of view
+        const rightGroup = new THREE.Group();
+        rightGroup.position.set(0.54, 0.04, 0.04);
+        rightGroup.add(createRealisticHand(false, skinMat, sleeveMat, cuffMat));
+        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.12, 12), silverMat);
+        horn.rotation.x = Math.PI / 2;
+        horn.position.set(0, 0.04, -0.09);
+        const sprayMist = new THREE.Mesh(
+          new THREE.ConeGeometry(0.14, 0.42, 12),
+          new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.45 })
+        );
+        sprayMist.rotation.x = Math.PI / 2;
+        sprayMist.position.set(0, 0.04, -0.34);
+        sprayMist.visible = false;
+        rightGroup.add(horn, sprayMist);
+
+        // Curved hose connecting tank valve seamlessly into the back of the spray horn
+        const curve = new THREE.QuadraticBezierCurve3(
+          new THREE.Vector3(0.02, 0.255, 0),
+          new THREE.Vector3(0.28, -0.01, 0.05),
+          new THREE.Vector3(0.54, 0.08, 0.01)
+        );
+        const hose = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.014, 8, false), hoseMat);
+        foodGroup.add(rightGroup, hose);
+        foodGroup.userData.sprayMist = sprayMist;
+      } else if (itemType === 'cake') {
         // Layered strawberry shortcake slice (3 sequential bite chunks!)
         const spongeMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.65 });
         const creamMat = new THREE.MeshStandardMaterial({ color: 0xfffbeb, roughness: 0.45 });
@@ -1684,9 +2226,8 @@
         straw.rotation.z = -0.16;
         foodGroup.add(straw);
       } else {
-        // Glossy Apple with leaf + biteable top chunk
+        // Glossy Apple with stem and leaf
         const appleMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.28 });
-        const fleshMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.7 });
         const apple = new THREE.Mesh(new THREE.SphereGeometry(0.056, 16, 16), appleMat);
         apple.position.y = 0.06;
         const stem = new THREE.Mesh(
@@ -1700,14 +2241,11 @@
         );
         leaf.scale.set(1.6, 0.3, 0.8);
         leaf.position.set(0.02, 0.12, 0);
-        const biteFlesh = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 10), fleshMat);
-        biteFlesh.position.set(0.035, 0.072, 0.03);
-        biteFlesh.visible = false;
-        foodGroup.add(apple, stem, leaf, biteFlesh);
-        foodGroup.userData.appleFlesh = biteFlesh;
+        foodGroup.add(apple, stem, leaf);
       }
 
       g.add(foodGroup);
+      g.userData.itemType = itemType;
       g.userData.foodGroup = foodGroup;
       g.userData.biteStages = biteStages;
       g.userData.biteCount = 0;
@@ -1789,14 +2327,176 @@
       return g;
     }
 
+    function clampOutsideObstacles(pos, ignoreBenchSide) {
+      const obstacles = [{ cx: 0, cz: 0, hw: 1.58, hd: 1.18 }];
+      if (ignoreBenchSide !== -1) obstacles.push({ cx: -3.8, cz: 0, hw: 0.82, hd: 1.75 });
+      if (ignoreBenchSide !== 1) obstacles.push({ cx: 3.8, cz: 0, hw: 0.82, hd: 1.75 });
+      for (let i = 0; i < obstacles.length; i++) {
+        const ob = obstacles[i];
+        const dx = pos.x - ob.cx;
+        const dz = pos.z - ob.cz;
+        if (Math.abs(dx) < ob.hw && Math.abs(dz) < ob.hd) {
+          const px = ob.hw - Math.abs(dx);
+          const pz = ob.hd - Math.abs(dz);
+          if (px < pz) pos.x = ob.cx + (dx >= 0 ? ob.hw : -ob.hw);
+          else pos.z = ob.cz + (dz >= 0 ? ob.hd : -ob.hd);
+        }
+      }
+      pos.x = Math.max(-ROOM_W / 2 + 1.4, Math.min(ROOM_W / 2 - 1.4, pos.x));
+      pos.z = Math.max(-ROOM_D / 2 + 1.4, Math.min(ROOM_D / 2 - 1.4, pos.z));
+    }
+
+    function segmentHitsBox(ax, az, bx, bz, cx, cz, hw, hd) {
+      let tmin = 0;
+      let tmax = 1;
+      const dx = bx - ax;
+      const dz = bz - az;
+      const checkAxis = (p, q, minB, maxB) => {
+        if (Math.abs(q) < 1e-6) return p >= minB && p <= maxB;
+        let t1 = (minB - p) / q;
+        let t2 = (maxB - p) / q;
+        if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+        tmin = Math.max(tmin, t1);
+        tmax = Math.min(tmax, t2);
+        return tmin <= tmax;
+      };
+      return checkAxis(ax, dx, cx - hw, cx + hw) && checkAxis(az, dz, cz - hd, cz + hd);
+    }
+
+    // Shared floor movement with automatic corner detour around the central pedestal & benches
+    function moveFloorAgent(agent, target, speed, dt, ignoreBenchSide) {
+      const pos = agent.group.position;
+      let steerTarget = target;
+
+      // If direct line to target crosses the central pedestal, route via a clean side waypoint
+      if (segmentHitsBox(pos.x, pos.z, target.x, target.z, 0, 0, 1.65, 1.25)) {
+        const goNorth = pos.z + target.z < 0;
+        const sideZ = goNorth ? -1.75 : 1.75;
+        const sideX = pos.x >= 0 ? 1.95 : -1.95;
+        steerTarget = new THREE.Vector3(Math.abs(pos.x) < 1.65 ? sideX : 0, 0, sideZ);
+      }
+
+      const diff = steerTarget.clone().sub(pos);
+      diff.y = 0;
+      const dist = diff.length();
+      if (dist > 0.001) {
+        const dir = diff.divideScalar(dist);
+        pos.addScaledVector(dir, Math.min(dist, speed * dt));
+      }
+
+      clampOutsideObstacles(pos, ignoreBenchSide);
+      return pos.distanceTo(target);
+    }
+
+    function resolveFloorAgentCollisions() {
+      const floorAgents = roamCompanions.filter(
+        (c) =>
+          (c.kind === 'dog' ||
+            (c.kind === 'walker' && c.mode !== 'sit') ||
+            (c.kind === 'cat' && (c.mode === 'roam' || c.mode === 'to_pedestal' || c.mode === 'to_bench'))) &&
+          c.group.position.y < 0.2
+      );
+      const getRadius = (c) => {
+        if (c.kind === 'cat' || c.kind === 'dog') return 0.34;
+        if (c.workId === 'w1-1-sully') return 0.62;
+        if (c.workId === 'w1-1-mike') return 0.32;
+        return 0.44;
+      };
+      for (let i = 0; i < floorAgents.length; i++) {
+        for (let j = i + 1; j < floorAgents.length; j++) {
+          const a = floorAgents[i];
+          const b = floorAgents[j];
+          const dx = b.group.position.x - a.group.position.x;
+          const dz = b.group.position.z - a.group.position.z;
+          const distSq = dx * dx + dz * dz;
+          const minDist = getRadius(a) + getRadius(b);
+          if (distSq < minDist * minDist) {
+            const dist = Math.sqrt(distSq) || 0.001;
+            const push = (minDist - dist) * 0.52;
+            const nx = distSq > 0.0001 ? dx / dist : 1;
+            const nz = distSq > 0.0001 ? dz / dist : 0;
+            a.group.position.x -= nx * push;
+            a.group.position.z -= nz * push;
+            b.group.position.x += nx * push;
+            b.group.position.z += nz * push;
+            clampOutsideObstacles(a.group.position, a.mode === 'to_bench' ? a.benchSide : 0);
+            clampOutsideObstacles(b.group.position, b.mode === 'to_bench' ? b.benchSide : 0);
+          }
+        }
+      }
+    }
+
+    function pickSafeFloorPoint() {
+      for (let tries = 0; tries < 12; tries++) {
+        const tx = (Math.random() - 0.5) * (ROOM_W - 5);
+        const tz = (Math.random() - 0.5) * (ROOM_D - 5);
+        const hitPedestal = Math.abs(tx) < 1.8 && Math.abs(tz) < 1.4;
+        const hitBench = (Math.abs(tx - 3.8) < 1.0 || Math.abs(tx + 3.8) < 1.0) && Math.abs(tz) < 2.0;
+        if (!hitPedestal && !hitBench) return new THREE.Vector3(tx, 0, tz);
+      }
+      return new THREE.Vector3(0, 0, 5.5);
+    }
+
     function spawnWorkCompanion(workId) {
       const found = findWorkById(workId);
       if (!found) return;
 
+      const spawnWalker = (wId, style, color) => {
+        if (roamCompanions.some((c) => c.workId === wId)) return;
+        if (roamCompanions.length >= 12) {
+          const oldest = roamCompanions.shift();
+          scene.remove(oldest.group);
+        }
+        const group = buildWalkerMesh(style, color);
+        const startX = (Math.random() - 0.5) * 10;
+        const startZ = (Math.random() - 0.5) * 14;
+        group.position.set(startX, 0, startZ);
+        scene.add(group);
+        roamCompanions.push({
+          workId: wId,
+          kind: 'walker',
+          group,
+          mode: 'walk',
+          walkLeft: 1 + Math.floor(Math.random() * 2),
+          timer: 0,
+          benchSide: 1,
+          seatZ: -0.65,
+          target: new THREE.Vector3((Math.random() - 0.5) * 14, 0, (Math.random() - 0.5) * 18),
+          speed: style === 'sully' ? 1.25 : style === 'mike' ? 1.65 : 1.45 + Math.random() * 0.45,
+          phase: Math.random() * Math.PI * 2
+        });
+      };
+
+      // Special multi-character artworks!
+      if (workId === 'w1-1') {
+        spawnWalker('w1-1-sully', 'sully', 0x2dd4bf);
+        spawnWalker('w1-1-mike', 'mike', 0x84cc16);
+        spawnWalker('w1-1-sonic', 'sonic', 0x2563eb);
+        return;
+      }
+      if (workId === 'w2-4') {
+        spawnWalker('w2-4-betty', 'betty', 0xec4899);
+        if (!roamCompanions.some((c) => c.workId === 'w2-4-dog')) {
+          const dogGroup = buildDogMesh();
+          dogGroup.position.set((Math.random() - 0.5) * 8, 0, (Math.random() - 0.5) * 10);
+          scene.add(dogGroup);
+          roamCompanions.push({
+            workId: 'w2-4-dog',
+            kind: 'dog',
+            group: dogGroup,
+            target: new THREE.Vector3((Math.random() - 0.5) * 12, 0, (Math.random() - 0.5) * 16),
+            speed: 1.95,
+            phase: Math.random() * Math.PI * 2
+          });
+          playDogBark();
+        }
+        return;
+      }
+
       // Special: Siamese Cat & Goldfish artwork spawns BOTH the Siamese cat and a floating goldfish!
       if (workId === 'w7-3') {
         if (!roamCompanions.some((c) => c.workId === 'w7-3-cat')) {
-          if (roamCompanions.length >= 8) {
+          if (roamCompanions.length >= 12) {
             const oldest = roamCompanions.shift();
             scene.remove(oldest.group);
           }
@@ -1815,6 +2515,7 @@
             jumpStart: new THREE.Vector3(),
             jumpEnd: new THREE.Vector3()
           });
+          playCatMeow();
         }
       }
 
@@ -1823,13 +2524,13 @@
         if (firstPersonHand) camera.remove(firstPersonHand);
         firstPersonHand = buildFirstPersonHand(spec.item);
         camera.add(firstPersonHand);
-        lastEatTrigger = performance.now() - 2200; // Eat shortly after picking up!
+        lastEatTrigger = performance.now() - 6800; // Trigger shortly after picking up
         return;
       }
 
-      // Avoid duplicating same work's companion; cap roaming companions at 8
+      // Avoid duplicating same work's companion; cap roaming companions at 12
       if (roamCompanions.some((c) => c.workId === workId)) return;
-      if (roamCompanions.length >= 8) {
+      if (roamCompanions.length >= 12) {
         const oldest = roamCompanions.shift();
         scene.remove(oldest.group);
       }
@@ -1839,6 +2540,21 @@
         const phase = Math.random() * Math.PI * 2;
         scene.add(group);
         roamCompanions.push({ workId, kind: 'bird', group, phase, speed: 0.55 });
+        playBirdChirp();
+      } else if (spec.kind === 'mermaid') {
+        const group = buildMermaidMesh();
+        const phase = Math.random() * Math.PI * 2;
+        scene.add(group);
+        roamCompanions.push({
+          workId,
+          kind: 'fish',
+          group,
+          phase,
+          speed: 0.36,
+          baseY: 2.65,
+          rx: 6.2,
+          rz: 8.5
+        });
       } else if (spec.kind === 'fish') {
         const group = buildFishMesh(spec.color, spec.accent);
         const phase = Math.random() * Math.PI * 2;
@@ -1854,24 +2570,7 @@
           rz: 6.5 + Math.random() * 4.5
         });
       } else {
-        const group = buildWalkerMesh(spec.style, spec.color);
-        const startX = (Math.random() - 0.5) * 10;
-        const startZ = (Math.random() - 0.5) * 14;
-        group.position.set(startX, 0, startZ);
-        scene.add(group);
-        roamCompanions.push({
-          workId,
-          kind: 'walker',
-          group,
-          mode: 'walk',
-          walkLeft: 1 + Math.floor(Math.random() * 2),
-          timer: 0,
-          benchSide: 1,
-          seatZ: -0.65,
-          target: new THREE.Vector3((Math.random() - 0.5) * 14, 0, (Math.random() - 0.5) * 18),
-          speed: 1.45 + Math.random() * 0.45,
-          phase: Math.random() * Math.PI * 2
-        });
+        spawnWalker(workId, spec.style, spec.color);
       }
     }
 
@@ -1919,6 +2618,8 @@
         };
       }
       spawnWorkCompanion(workId);
+      const foundWork = findWorkById(workId);
+      setGalleryMoodForWork(foundWork ? foundWork.work : null, foundWork ? foundWork.artist : null);
       if (openDrawer) showPlacard(workId);
     }
 
@@ -2118,29 +2819,17 @@
           const ud = c.group.userData;
           c.timer += dt;
 
-          const steerWalk = (dest, speed) => {
-            const diff = dest.clone().sub(c.group.position);
-            diff.y = 0;
-            const dist = diff.length();
-            if (dist < 0.28) return true;
-            diff.normalize();
-            const next = c.group.position.clone().addScaledVector(diff, speed * dt);
-            // Avoid central pedestal (2.2 x 1.4 -> padded to +/-1.42 x +/-1.02) and benches (+/-3.8, +/-1.6)
-            if (Math.abs(next.x) < 1.42 && Math.abs(next.z) < 1.02) {
-              const tang = new THREE.Vector3(-diff.z, 0, diff.x).normalize();
-              if (tang.dot(c.group.position) < 0) tang.negate();
-              c.group.position.addScaledVector(tang, speed * dt);
-            } else if (
-              (Math.abs(next.x - 3.8) < 0.72 && Math.abs(next.z) < 1.65) ||
-              (Math.abs(next.x + 3.8) < 0.72 && Math.abs(next.z) < 1.65)
-            ) {
-              const tang = new THREE.Vector3(0, 0, next.z >= 0 ? 1 : -1);
-              c.group.position.addScaledVector(tang, speed * dt);
-            } else {
-              c.group.position.copy(next);
+          const steerWalk = (dest, speed, ignoreBench) => {
+            const dist = c.group.position.distanceTo(dest);
+            if (dist < 0.35) return true;
+            const prev = c.group.position.clone();
+            moveFloorAgent(c, dest, speed, dt, ignoreBench);
+            const moved = c.group.position.clone().sub(prev);
+            moved.y = 0;
+            if (moved.lengthSq() > 0.00001) {
+              const ty = Math.atan2(moved.x, moved.z);
+              c.group.rotation.y += shortestAngleDiff(c.group.rotation.y, ty) * Math.min(1, dt * 8);
             }
-            const ty = Math.atan2(diff.x, diff.z);
-            c.group.rotation.y += shortestAngleDiff(c.group.rotation.y, ty) * Math.min(1, dt * 8);
             const trot = Math.sin(now * 0.012);
             ud.bodyGroup.position.y = Math.abs(trot) * 0.03;
             ud.flLeg.rotation.x = trot * 0.5;
@@ -2153,20 +2842,17 @@
           };
 
           if (c.mode === 'roam') {
-            if (steerWalk(c.roamTarget, 1.85)) {
+            if (steerWalk(c.roamTarget, 1.85, 0)) {
               c.roamLeft -= 1;
               if (c.roamLeft > 0) {
-                let tx = (Math.random() - 0.5) * (ROOM_W - 6);
-                let tz = (Math.random() - 0.5) * (ROOM_D - 6);
-                if (Math.abs(tx) < 2.2 && Math.abs(tz) < 2.0) tx = Math.sign(tx || 1) * 3.0;
-                c.roamTarget.set(tx, 0, tz);
+                c.roamTarget.copy(pickSafeFloorPoint());
               } else {
                 c.mode = Math.random() > 0.45 ? 'to_pedestal' : 'to_bench';
               }
             }
           } else if (c.mode === 'to_pedestal' || c.mode === 'to_bench') {
-            const dest = c.mode === 'to_pedestal' ? new THREE.Vector3(1.55, 0, 0.45) : new THREE.Vector3(c.benchSide * 2.95, 0, 0.3);
-            if (steerWalk(dest, 1.9)) {
+            const dest = c.mode === 'to_pedestal' ? new THREE.Vector3(1.72, 0, 0.45) : new THREE.Vector3(c.benchSide * 2.95, 0, 0.3);
+            if (steerWalk(dest, 1.9, c.mode === 'to_bench' ? c.benchSide : 0)) {
               c.jumpStart.copy(c.group.position);
               c.jumpEnd.copy(
                 c.mode === 'to_pedestal'
@@ -2249,6 +2935,25 @@
               c.timer = 0;
             }
           }
+        } else if (c.kind === 'dog') {
+          const ud = c.group.userData;
+          if (c.group.position.distanceTo(c.target) < 0.45) {
+            c.target.copy(pickSafeFloorPoint());
+          }
+          const prev = c.group.position.clone();
+          moveFloorAgent(c, c.target, c.speed, dt, 0);
+          const moved = c.group.position.clone().sub(prev);
+          moved.y = 0;
+          if (moved.lengthSq() > 0.00001) {
+            c.group.rotation.y += shortestAngleDiff(c.group.rotation.y, Math.atan2(moved.x, moved.z)) * Math.min(1, dt * 8);
+          }
+          const trot = Math.sin(now * 0.014 + c.phase);
+          ud.bodyGroup.position.y = Math.abs(trot) * 0.035;
+          ud.flLeg.rotation.x = trot * 0.55;
+          ud.brLeg.rotation.x = trot * 0.55;
+          ud.frLeg.rotation.x = -trot * 0.55;
+          ud.blLeg.rotation.x = -trot * 0.55;
+          ud.tail.rotation.z = Math.sin(now * 0.018 + c.phase) * 0.45;
         } else if (c.kind === 'walker') {
           const ud = c.group.userData;
           c.timer += dt;
@@ -2259,10 +2964,7 @@
               if (c.mode === 'walk') {
                 c.walkLeft -= 1;
                 if (c.walkLeft > 0) {
-                  let tx = (Math.random() - 0.5) * (ROOM_W - 5);
-                  let tz = (Math.random() - 0.5) * (ROOM_D - 5);
-                  if (Math.abs(tx) < 2.2 && Math.abs(tz) < 2.2) tx = Math.sign(tx || 1) * 3.5;
-                  c.target.set(tx, 0, tz);
+                  c.target.copy(pickSafeFloorPoint());
                 } else {
                   // Pick an available seat on either central bench
                   const slots = [
@@ -2297,19 +2999,12 @@
             }
 
             if (c.mode !== 'sit') {
-              const dir = c.target.clone().sub(c.group.position);
-              dir.y = 0;
-              if (dir.lengthSq() > 0.001) {
-                dir.normalize();
-                const next = c.group.position.clone().addScaledVector(dir, c.speed * dt);
-                if (Math.abs(next.x) < 1.45 && Math.abs(next.z) < 1.05) {
-                  const tang = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
-                  if (tang.dot(c.group.position) < 0) tang.negate();
-                  c.group.position.addScaledVector(tang, c.speed * dt);
-                } else {
-                  c.group.position.copy(next);
-                }
-                const targetYaw = Math.atan2(dir.x, dir.z);
+              const prev = c.group.position.clone();
+              moveFloorAgent(c, c.target, c.speed, dt, c.mode === 'to_bench' ? c.benchSide : 0);
+              const moved = c.group.position.clone().sub(prev);
+              moved.y = 0;
+              if (moved.lengthSq() > 0.00001) {
+                const targetYaw = Math.atan2(moved.x, moved.z);
                 c.group.rotation.y += shortestAngleDiff(c.group.rotation.y, targetYaw) * Math.min(1, dt * 6);
               }
               const stride = Math.sin(now * 0.0085 + c.phase);
@@ -2365,9 +3060,51 @@
         }
       }
 
+      // Prevent floor characters from walking through one another
+      resolveFloorAgentCollisions();
+
+      // Periodic ambient sounds for birds, cats, dogs & bustling gallery crowd scaled by walker count
+      let hasBird = false, hasCat = false, hasDog = false, walkerCount = 0;
+      for (let i = 0; i < roamCompanions.length; i++) {
+        const k = roamCompanions[i].kind;
+        if (k === 'bird') hasBird = true;
+        else if (k === 'cat') hasCat = true;
+        else if (k === 'dog') hasDog = true;
+        else if (k === 'walker') walkerCount++;
+      }
+      if (hasBird && now - lastBirdSound > 5800) {
+        lastBirdSound = now;
+        playBirdChirp();
+      }
+      if (hasCat && now - lastCatSound > 7200) {
+        lastCatSound = now;
+        playCatMeow();
+      }
+      if (hasDog && now - lastDogSound > 6400) {
+        lastDogSound = now;
+        playDogBark();
+      }
+      updateCrowdAmbience(walkerCount);
+
       if (firstPersonHand) {
+        const isExtinguisher = firstPersonHand.userData.itemType === 'extinguisher';
         const cycle = (now - lastEatTrigger) % 8500;
-        if (cycle < 1100) {
+        if (isExtinguisher) {
+          const sprayMist = firstPersonHand.userData.foodGroup && firstPersonHand.userData.foodGroup.userData.sprayMist;
+          if (cycle < 1200) {
+            const p = Math.sin((cycle / 1200) * Math.PI);
+            firstPersonHand.position.set(-0.28, -0.3 + p * 0.04, -0.52 - p * 0.04);
+            if (sprayMist) {
+              sprayMist.visible = true;
+              sprayMist.scale.setScalar(0.8 + p * 0.45);
+            }
+          } else {
+            if (sprayMist) sprayMist.visible = false;
+            const idleBob = Math.sin(now * 0.0025) * 0.006;
+            firstPersonHand.position.set(-0.28, -0.3 + idleBob, -0.52);
+          }
+          firstPersonHand.rotation.set(0, 0, 0);
+        } else if (cycle < 1100) {
           const p = Math.sin((cycle / 1100) * Math.PI); // Smooth 0 -> 1 -> 0 eating/sipping arc
           firstPersonHand.position.set(-0.34 + p * 0.25, -0.3 + p * 0.17, -0.54 + p * 0.1);
           firstPersonHand.rotation.set(p * 0.35, -p * 0.24, -p * 0.18);
@@ -2378,16 +3115,44 @@
             stages.forEach((st, idx) => {
               st.visible = firstPersonHand.userData.biteCount <= idx;
             });
-            const appleFlesh = firstPersonHand.userData.foodGroup && firstPersonHand.userData.foodGroup.userData.appleFlesh;
-            if (appleFlesh) {
-              appleFlesh.visible = firstPersonHand.userData.biteCount > 0;
-            }
           }
         } else {
           firstPersonHand.userData.wasEating = false;
           const idleBob = Math.sin(now * 0.0025) * 0.008;
           firstPersonHand.position.set(-0.34, -0.3 + idleBob, -0.54);
           firstPersonHand.rotation.set(0, 0, 0);
+        }
+      }
+
+      // Smoothly morph ambient light, dynamic fog & floating watercolor wash mist
+      const mLerp = Math.min(1, dt * 2.2);
+      activeMood.bg.lerp(targetMood.bg, mLerp);
+      activeMood.sky.lerp(targetMood.sky, mLerp);
+      activeMood.ground.lerp(targetMood.ground, mLerp);
+      activeMood.c1.lerp(targetMood.c1, mLerp);
+      activeMood.c2.lerp(targetMood.c2, mLerp);
+      activeMood.hemiInt += (targetMood.hemiInt - activeMood.hemiInt) * mLerp;
+      activeMood.fogNear += (targetMood.fogNear - activeMood.fogNear) * mLerp;
+      activeMood.fogFar += (targetMood.fogFar - activeMood.fogFar) * mLerp;
+      activeMood.mistOpacity += (targetMood.mistOpacity - activeMood.mistOpacity) * mLerp;
+
+      scene.background.copy(activeMood.bg);
+      scene.fog.color.copy(activeMood.bg);
+      scene.fog.near = activeMood.fogNear;
+      scene.fog.far = activeMood.fogFar;
+      hemiLight.color.copy(activeMood.sky);
+      hemiLight.groundColor.copy(activeMood.ground);
+      hemiLight.intensity = activeMood.hemiInt;
+
+      for (let i = 0; i < mistClouds.length; i++) {
+        const mc = mistClouds[i];
+        mc.mat.opacity = activeMood.mistOpacity * (0.65 + 0.35 * Math.sin(now * 0.0012 + mc.phase));
+        mc.mat.color.copy(i % 2 === 0 ? activeMood.c1 : activeMood.c2);
+        mc.sprite.visible = mc.mat.opacity > 0.004;
+        if (mc.sprite.visible) {
+          mc.sprite.position.x = mc.baseX + Math.sin(now * 0.00035 + mc.phase) * 1.6;
+          mc.sprite.position.z = mc.baseZ + Math.cos(now * 0.00028 + mc.phase) * 1.4;
+          mc.sprite.position.y = mc.baseY + Math.sin(now * 0.0006 + mc.phase) * 0.28;
         }
       }
 
