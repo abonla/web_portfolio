@@ -1418,8 +1418,8 @@
 
       const master = ctx.createGain();
       master.gain.setValueAtTime(0.001, t);
-      master.gain.linearRampToValueAtTime(0.015, t + 0.045);
-      master.gain.setValueAtTime(0.011, t + 0.38);
+      master.gain.linearRampToValueAtTime(0.008, t + 0.045);
+      master.gain.setValueAtTime(0.006, t + 0.38);
       master.gain.exponentialRampToValueAtTime(0.001, t + 1.05);
 
       // Rough vocal-cord FM growl (55 Hz)
@@ -1486,89 +1486,49 @@
       src.stop(t + 3.95);
     }
 
-    let catAudioBuffer = null;
-    let catBufferLoading = false;
-    function loadCatBuffer(ctx) {
-      if (catAudioBuffer || catBufferLoading || !ctx) return;
-      catBufferLoading = true;
-      fetch('assets/cat-meow.wav')
-        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('HTTP ' + r.status))))
-        .then((buf) => ctx.decodeAudioData(buf))
-        .then((decoded) => {
-          catAudioBuffer = decoded;
-        })
-        .catch(() => {
-          catBufferLoading = false;
-        });
+    const wavCache = new Map();
+    function playCachedWav(url, volume) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      let entry = wavCache.get(url);
+      if (!entry) {
+        entry = { buffer: null, loading: false };
+        wavCache.set(url, entry);
+      }
+      if (!entry.buffer && !entry.loading) {
+        entry.loading = true;
+        fetch(url)
+          .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('HTTP ' + r.status))))
+          .then((buf) => ctx.decodeAudioData(buf))
+          .then((decoded) => {
+            entry.buffer = decoded;
+          })
+          .catch(() => {
+            entry.loading = false;
+          });
+      }
+      const trigger = (c) => {
+        if (!entry.buffer || !c || c.state !== 'running') return false;
+        const src = c.createBufferSource();
+        src.buffer = entry.buffer;
+        const g = c.createGain();
+        g.gain.value = volume;
+        src.connect(g);
+        g.connect(c.destination);
+        src.start();
+        return true;
+      };
+      if (!trigger(ctx)) {
+        setTimeout(() => trigger(audioCtx), 320);
+      }
     }
 
     function playCatMeow() {
-      const ctx = ensureAudio();
-      if (!ctx) return;
-      loadCatBuffer(ctx);
-      if (catAudioBuffer && ctx.state === 'running') {
-        const src = ctx.createBufferSource();
-        src.buffer = catAudioBuffer;
-        const g = ctx.createGain();
-        g.gain.value = 0.1;
-        src.connect(g);
-        g.connect(ctx.destination);
-        src.start();
-        return;
-      }
-      // Fallback: if decoded buffer isn't ready yet, retry once shortly after fetch completes
-      setTimeout(() => {
-        if (catAudioBuffer && audioCtx && audioCtx.state === 'running') {
-          const src = audioCtx.createBufferSource();
-          src.buffer = catAudioBuffer;
-          const g = audioCtx.createGain();
-          g.gain.value = 0.1;
-          src.connect(g);
-          g.connect(audioCtx.destination);
-          src.start();
-        }
-      }, 320);
+      playCachedWav('assets/cat-meow.wav', 0.045);
     }
 
     function playBigDogBark() {
-      const ctx = ensureAudio();
-      if (!ctx || ctx.state !== 'running') return;
-      const t = ctx.currentTime;
-
-      // Deep resonant big-dog "WOOF! WOOF!"
-      for (let i = 0; i < 2; i++) {
-        const s = t + i * 0.24;
-        const osc = ctx.createOscillator();
-        const sub = ctx.createOscillator();
-        const lpf = ctx.createBiquadFilter();
-        const g = ctx.createGain();
-
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(128 + i * 10, s);
-        osc.frequency.exponentialRampToValueAtTime(58, s + 0.15);
-
-        sub.type = 'triangle';
-        sub.frequency.setValueAtTime(68, s);
-        sub.frequency.exponentialRampToValueAtTime(38, s + 0.15);
-
-        lpf.type = 'lowpass';
-        lpf.frequency.setValueAtTime(480, s);
-        lpf.frequency.exponentialRampToValueAtTime(170, s + 0.16);
-        lpf.Q.value = 1.8;
-
-        g.gain.setValueAtTime(0.001, s);
-        g.gain.linearRampToValueAtTime(0.065, s + 0.018);
-        g.gain.exponentialRampToValueAtTime(0.001, s + 0.17);
-
-        osc.connect(lpf);
-        sub.connect(lpf);
-        lpf.connect(g);
-        g.connect(ctx.destination);
-        osc.start(s);
-        sub.start(s);
-        osc.stop(s + 0.19);
-        sub.stop(s + 0.19);
-      }
+      playCachedWav('assets/big-dog-bark.wav', 0.11);
     }
 
     function playElephantTrumpet() {
@@ -1607,8 +1567,8 @@
       bpf.Q.value = 1.9;
 
       g.gain.setValueAtTime(0.001, t);
-      g.gain.linearRampToValueAtTime(0.045, t + 0.06);
-      g.gain.setValueAtTime(0.042, t + 0.26);
+      g.gain.linearRampToValueAtTime(0.022, t + 0.06);
+      g.gain.setValueAtTime(0.02, t + 0.26);
       g.gain.exponentialRampToValueAtTime(0.001, t + 0.54);
 
       osc.connect(bpf);
@@ -1645,7 +1605,7 @@
         bpf.Q.value = 3.2;
 
         g.gain.setValueAtTime(0.001, s);
-        g.gain.linearRampToValueAtTime(0.042, s + 0.015);
+        g.gain.linearRampToValueAtTime(0.02, s + 0.015);
         g.gain.exponentialRampToValueAtTime(0.001, s + 0.13);
 
         osc.connect(bpf);
@@ -1680,7 +1640,7 @@
       lpf.Q.value = 1.4;
 
       g.gain.setValueAtTime(0.001, t);
-      g.gain.linearRampToValueAtTime(0.038, t + 0.04);
+      g.gain.linearRampToValueAtTime(0.018, t + 0.04);
       g.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
 
       osc.connect(lpf);
@@ -1715,7 +1675,7 @@
         lpf.Q.value = 2.2;
 
         g.gain.setValueAtTime(0.001, s);
-        g.gain.linearRampToValueAtTime(0.055, s + 0.012);
+        g.gain.linearRampToValueAtTime(0.026, s + 0.012);
         g.gain.exponentialRampToValueAtTime(0.001, s + 0.105);
 
         osc.connect(lpf);
@@ -1905,6 +1865,7 @@
         g.add(sclera, pupil);
       });
 
+      g.scale.setScalar(0.55);
       g.userData.tail = tailGroup;
       return g;
     }
@@ -3387,32 +3348,45 @@
       } else if (spec.kind === 'mermaid') {
         const group = buildMermaidMesh();
         const phase = Math.random() * Math.PI * 2;
+        group.position.set(Math.cos(phase) * 6.2, 2.65, Math.sin(phase * 1.2) * 8.5);
         scene.add(group);
         roamCompanions.push({
           workId,
           kind: 'fish',
+          isMermaid: true,
           group,
           phase,
           speed: 0.36,
           baseY: 2.65,
           rx: 6.2,
-          rz: 8.5
+          rz: 8.5,
+          schoolDelay: 2.5,
+          scatterTimer: 0,
+          scatterDir: new THREE.Vector3(1, 0, 0)
         });
         lastOceanSound = performance.now();
         playOceanWave();
       } else if (spec.kind === 'fish') {
         const group = buildFishMesh(spec.color, spec.accent);
         const phase = Math.random() * Math.PI * 2;
+        const baseY = 2.1 + Math.random() * 1.1;
+        const rx = 5.5 + Math.random() * 3.5;
+        const rz = 6.5 + Math.random() * 4.5;
+        group.position.set(Math.cos(phase) * rx, baseY, Math.sin(phase * 1.2) * rz);
         scene.add(group);
         roamCompanions.push({
           workId,
           kind: 'fish',
+          isMermaid: false,
           group,
           phase,
           speed: 0.42 + Math.random() * 0.18,
-          baseY: 2.1 + Math.random() * 1.1,
-          rx: 5.5 + Math.random() * 3.5,
-          rz: 6.5 + Math.random() * 4.5
+          baseY,
+          rx,
+          rz,
+          schoolDelay: 3.5 + Math.random() * 1.5,
+          scatterTimer: 0,
+          scatterDir: new THREE.Vector3(Math.cos(phase), 0, Math.sin(phase))
         });
         lastOceanSound = performance.now();
         playOceanWave();
@@ -3683,14 +3657,121 @@
             c.group.userData.tubeGroup.rotation.z = 0.35 + Math.sin(now * 0.006 + c.phase) * 0.12;
           }
         } else if (c.kind === 'fish') {
+          const fishList = roamCompanions.filter((rc) => rc.kind === 'fish');
+          const mermaid = fishList.find((rc) => rc.isMermaid);
+          const leader = mermaid || fishList[0];
+          const isSchoolActive = fishList.length >= 2;
+
+          // Check if any schooling fish encounters another gallery object -> scatter!
+          if (isSchoolActive && c === fishList[0] && c.scatterTimer <= 0 && c.schoolDelay <= 0) {
+            let hitObstacle = false;
+            for (let fi = 0; fi < fishList.length && !hitObstacle; fi++) {
+              const fp = fishList[fi].group.position;
+              // Central pedestal & floating AART logo obstacle
+              if (Math.abs(fp.x) < 1.55 && Math.abs(fp.z) < 1.15 && fp.y < 2.55) {
+                hitObstacle = true;
+                break;
+              }
+              // Other non-fish companions (e.g. eagle, leviathan, walkers, animals)
+              for (let oi = 0; oi < roamCompanions.length; oi++) {
+                const other = roamCompanions[oi];
+                if (other.kind === 'fish') continue;
+                const op = other.group.position;
+                const dx = fp.x - op.x;
+                const dz = fp.z - op.z;
+                const dy = fp.y - op.y;
+                const xzDistSq = dx * dx + dz * dz;
+                if (xzDistSq < 1.35 * 1.35 && Math.abs(dy) < 1.45) {
+                  hitObstacle = true;
+                  break;
+                }
+              }
+            }
+            if (hitObstacle) {
+              fishList.forEach((fc, idx) => {
+                fc.scatterTimer = 3.2;
+                const ang = (idx / Math.max(1, fishList.length)) * Math.PI * 2 + Math.random() * 0.9;
+                fc.scatterDir.set(Math.cos(ang), (Math.random() - 0.5) * 0.35, Math.sin(ang)).normalize();
+              });
+            }
+          }
+
           const t = now * 0.001 * c.speed + c.phase;
-          const nx = Math.cos(t) * c.rx;
-          const nz = Math.sin(t * 1.2) * c.rz;
-          const ny = c.baseY + Math.sin(t * 2.3) * 0.35;
-          const dx = -Math.sin(t) * c.rx * c.speed;
-          const dz = Math.cos(t * 1.2) * c.rz * 1.2 * c.speed;
-          c.group.position.set(nx, ny, nz);
-          c.group.rotation.y = Math.atan2(dx, dz);
+          const freePos = new THREE.Vector3(
+            Math.cos(t) * c.rx,
+            c.baseY + Math.sin(t * 2.3) * 0.35,
+            Math.sin(t * 1.2) * c.rz
+          );
+          const freeTangent = new THREE.Vector3(
+            -Math.sin(t) * c.rx * c.speed,
+            0,
+            Math.cos(t * 1.2) * c.rz * 1.2 * c.speed
+          ).normalize();
+
+          let targetPos = freePos;
+          let moveSpeed = 2.4;
+
+          if (c.scatterTimer > 0) {
+            c.scatterTimer = Math.max(0, c.scatterTimer - dt);
+            targetPos = c.group.position.clone().addScaledVector(c.scatterDir, 2.2);
+            moveSpeed = 3.4;
+            if (c.scatterTimer === 0) {
+              c.schoolDelay = 3.8 + Math.random() * 1.4;
+            }
+          } else if (isSchoolActive && c.schoolDelay <= 0) {
+            if (c === leader) {
+              targetPos = freePos;
+              moveSpeed = 2.3;
+            } else {
+              const followers = fishList.filter((rc) => rc !== leader);
+              const fIdx = Math.max(0, followers.indexOf(c));
+              const lt = now * 0.001 * leader.speed + leader.phase;
+              const lDir = new THREE.Vector3(
+                -Math.sin(lt) * leader.rx * leader.speed,
+                0,
+                Math.cos(lt * 1.2) * leader.rz * 1.2 * leader.speed
+              ).normalize();
+              const lRight = new THREE.Vector3(-lDir.z, 0, lDir.x);
+              const row = Math.floor(fIdx / 2);
+              const side = fIdx % 2 === 0 ? 1 : -1;
+              const backDist = (leader.isMermaid ? 1.15 : 0.78) + row * 0.58;
+              const sideDist = side * (0.42 + row * 0.32);
+              targetPos = leader.group.position
+                .clone()
+                .addScaledVector(lDir, -backDist)
+                .addScaledVector(lRight, sideDist);
+              targetPos.y = THREE.MathUtils.clamp(
+                leader.group.position.y + Math.sin(now * 0.0025 + fIdx * 1.6) * 0.22 - 0.08,
+                1.5,
+                3.8
+              );
+              moveSpeed = 3.3;
+            }
+          } else {
+            if (c.schoolDelay > 0) c.schoolDelay = Math.max(0, c.schoolDelay - dt);
+            targetPos = freePos;
+            moveSpeed = 2.3;
+          }
+
+          // Keep fish/mermaid safely inside gallery air bounds
+          targetPos.x = THREE.MathUtils.clamp(targetPos.x, -ROOM_W / 2 + 1.6, ROOM_W / 2 - 1.6);
+          targetPos.z = THREE.MathUtils.clamp(targetPos.z, -ROOM_D / 2 + 1.6, ROOM_D / 2 - 1.6);
+          targetPos.y = THREE.MathUtils.clamp(targetPos.y, 1.4, 3.9);
+
+          const toTarget = targetPos.clone().sub(c.group.position);
+          const dist = toTarget.length();
+          if (dist > 0.001) {
+            const step = Math.min(dist, moveSpeed * dt);
+            c.group.position.addScaledVector(toTarget.divideScalar(dist), step);
+          }
+
+          const desiredYaw =
+            c.scatterTimer > 0
+              ? Math.atan2(c.scatterDir.x, c.scatterDir.z)
+              : isSchoolActive && c.schoolDelay <= 0 && c !== leader
+                ? leader.group.rotation.y
+                : Math.atan2(freeTangent.x, freeTangent.z);
+          c.group.rotation.y += shortestAngleDiff(c.group.rotation.y, desiredYaw) * Math.min(1, dt * 6);
           c.group.userData.tail.rotation.y = Math.sin(now * 0.01 + c.phase) * 0.45;
         } else if (c.kind === 'cat') {
           const ud = c.group.userData;
