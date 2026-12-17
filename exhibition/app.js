@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const STORAGE_KEY = 'fju_exhibition_v9';
+  const STORAGE_KEY = 'fju_exhibition_v10';
   const MEDIUM_LABELS = {
     pen: '原子筆畫 · Ballpoint Pen',
     marker: '麥克筆 · Marker',
@@ -1376,6 +1376,7 @@
     let lastBirdSound = 0;
     let lastCatSound = 0;
     let lastDogSound = 0;
+    let lastElephantSound = 0;
     let lastOceanSound = 0;
 
     function ensureAudio() {
@@ -1527,6 +1528,169 @@
           src.start();
         }
       }, 320);
+    }
+
+    function playBigDogBark() {
+      const ctx = ensureAudio();
+      if (!ctx || ctx.state !== 'running') return;
+      const t = ctx.currentTime;
+
+      // Deep resonant big-dog "WOOF! WOOF!"
+      for (let i = 0; i < 2; i++) {
+        const s = t + i * 0.24;
+        const osc = ctx.createOscillator();
+        const sub = ctx.createOscillator();
+        const lpf = ctx.createBiquadFilter();
+        const g = ctx.createGain();
+
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(128 + i * 10, s);
+        osc.frequency.exponentialRampToValueAtTime(58, s + 0.15);
+
+        sub.type = 'triangle';
+        sub.frequency.setValueAtTime(68, s);
+        sub.frequency.exponentialRampToValueAtTime(38, s + 0.15);
+
+        lpf.type = 'lowpass';
+        lpf.frequency.setValueAtTime(480, s);
+        lpf.frequency.exponentialRampToValueAtTime(170, s + 0.16);
+        lpf.Q.value = 1.8;
+
+        g.gain.setValueAtTime(0.001, s);
+        g.gain.linearRampToValueAtTime(0.065, s + 0.018);
+        g.gain.exponentialRampToValueAtTime(0.001, s + 0.17);
+
+        osc.connect(lpf);
+        sub.connect(lpf);
+        lpf.connect(g);
+        g.connect(ctx.destination);
+        osc.start(s);
+        sub.start(s);
+        osc.stop(s + 0.19);
+        sub.stop(s + 0.19);
+      }
+    }
+
+    function playElephantTrumpet() {
+      const ctx = ensureAudio();
+      if (!ctx || ctx.state !== 'running') return;
+      const t = ctx.currentTime;
+
+      const osc = ctx.createOscillator();
+      const overtone = ctx.createOscillator();
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      const bpf = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(340, t);
+      osc.frequency.exponentialRampToValueAtTime(620, t + 0.14);
+      osc.frequency.exponentialRampToValueAtTime(520, t + 0.28);
+      osc.frequency.exponentialRampToValueAtTime(290, t + 0.52);
+
+      overtone.type = 'triangle';
+      overtone.frequency.setValueAtTime(510, t);
+      overtone.frequency.exponentialRampToValueAtTime(930, t + 0.14);
+      overtone.frequency.exponentialRampToValueAtTime(435, t + 0.52);
+
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(16, t);
+      lfoGain.gain.setValueAtTime(18, t);
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
+
+      bpf.type = 'bandpass';
+      bpf.frequency.setValueAtTime(950, t);
+      bpf.frequency.exponentialRampToValueAtTime(1450, t + 0.15);
+      bpf.frequency.exponentialRampToValueAtTime(750, t + 0.52);
+      bpf.Q.value = 1.9;
+
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.045, t + 0.06);
+      g.gain.setValueAtTime(0.042, t + 0.26);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.54);
+
+      osc.connect(bpf);
+      overtone.connect(bpf);
+      bpf.connect(g);
+      g.connect(ctx.destination);
+
+      lfo.start(t);
+      osc.start(t);
+      overtone.start(t);
+      lfo.stop(t + 0.56);
+      osc.stop(t + 0.56);
+      overtone.stop(t + 0.56);
+    }
+
+    function playDuckQuack() {
+      const ctx = ensureAudio();
+      if (!ctx || ctx.state !== 'running') return;
+      const t = ctx.currentTime;
+
+      for (let i = 0; i < 2; i++) {
+        const s = t + i * 0.19;
+        const osc = ctx.createOscillator();
+        const bpf = ctx.createBiquadFilter();
+        const g = ctx.createGain();
+
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(390 + i * 25, s);
+        osc.frequency.exponentialRampToValueAtTime(250, s + 0.12);
+
+        bpf.type = 'bandpass';
+        bpf.frequency.setValueAtTime(980, s);
+        bpf.frequency.exponentialRampToValueAtTime(720, s + 0.12);
+        bpf.Q.value = 3.2;
+
+        g.gain.setValueAtTime(0.001, s);
+        g.gain.linearRampToValueAtTime(0.042, s + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.001, s + 0.13);
+
+        osc.connect(bpf);
+        bpf.connect(g);
+        g.connect(ctx.destination);
+        osc.start(s);
+        osc.stop(s + 0.15);
+      }
+    }
+
+    function playDeerCall() {
+      const ctx = ensureAudio();
+      if (!ctx || ctx.state !== 'running') return;
+      const t = ctx.currentTime;
+
+      const osc = ctx.createOscillator();
+      const sub = ctx.createOscillator();
+      const lpf = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(430, t);
+      osc.frequency.exponentialRampToValueAtTime(520, t + 0.09);
+      osc.frequency.exponentialRampToValueAtTime(310, t + 0.36);
+
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(215, t);
+      sub.frequency.exponentialRampToValueAtTime(155, t + 0.36);
+
+      lpf.type = 'lowpass';
+      lpf.frequency.setValueAtTime(980, t);
+      lpf.Q.value = 1.4;
+
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.038, t + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+
+      osc.connect(lpf);
+      sub.connect(lpf);
+      lpf.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t);
+      sub.start(t);
+      osc.stop(t + 0.4);
+      sub.stop(t + 0.4);
     }
 
     function playDogBark() {
@@ -1918,61 +2082,252 @@
       return g;
     }
 
-    function buildDogMesh() {
+    function buildDogMesh(variant) {
       const g = new THREE.Group();
-      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 });
-      const blackMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.65 });
+      const isBlack = variant === 'black';
+      const furMat = new THREE.MeshStandardMaterial({ color: isBlack ? 0x1e293b : 0xf8fafc, roughness: 0.65 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 });
+      const eyeColorMat = new THREE.MeshBasicMaterial({ color: isBlack ? 0xf8fafc : 0x0f172a });
       const pinkMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.5 });
 
       const bodyGroup = new THREE.Group();
       g.add(bodyGroup);
 
-      const torso = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), whiteMat);
+      const torso = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), furMat);
       torso.scale.set(0.85, 0.85, 1.4);
       torso.position.set(0, 0.25, 0);
       torso.castShadow = true;
       bodyGroup.add(torso);
 
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 14), whiteMat);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 14), furMat);
       head.position.set(0, 0.4, 0.24);
       head.castShadow = true;
       bodyGroup.add(head);
 
-      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 8), blackMat);
-      nose.position.set(0, 0.39, 0.39);
-      const tongue = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.045, 0.02), pinkMat);
-      tongue.position.set(0, 0.34, 0.37);
-      bodyGroup.add(nose, tongue);
+      if (isBlack) {
+        // Longer snout/muzzle + prominent floppy ears + larger big-dog scale
+        const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.095, 0.17), furMat);
+        muzzle.position.set(0, 0.37, 0.38);
+        const bigNose = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), darkMat);
+        bigNose.position.set(0, 0.39, 0.47);
+        const tongue = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.04, 0.02), pinkMat);
+        tongue.position.set(0, 0.32, 0.43);
+        bodyGroup.add(muzzle, bigNose, tongue);
 
-      [-0.14, 0.14].forEach((ex) => {
-        const ear = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.14, 0.08), whiteMat);
-        ear.position.set(ex, 0.42, 0.22);
-        ear.rotation.z = ex * 1.8;
-        bodyGroup.add(ear);
-      });
+        [-0.16, 0.16].forEach((ex) => {
+          const ear = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.21, 0.11), furMat);
+          ear.position.set(ex, 0.39, 0.23);
+          ear.rotation.z = ex * 1.1;
+          bodyGroup.add(ear);
+        });
+        g.scale.setScalar(1.42);
+      } else {
+        const nose = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 8), darkMat);
+        nose.position.set(0, 0.39, 0.39);
+        const tongue = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.045, 0.02), pinkMat);
+        tongue.position.set(0, 0.34, 0.37);
+        bodyGroup.add(nose, tongue);
+
+        [-0.14, 0.14].forEach((ex) => {
+          const ear = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.14, 0.08), furMat);
+          ear.position.set(ex, 0.42, 0.22);
+          ear.rotation.z = ex * 1.8;
+          bodyGroup.add(ear);
+        });
+      }
 
       [-0.055, 0.055].forEach((ex) => {
-        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 8), blackMat);
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), eyeColorMat);
         eye.position.set(ex, 0.43, 0.365);
         bodyGroup.add(eye);
       });
 
-      const flLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.032, 0.22, 8), whiteMat);
+      const flLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.032, 0.22, 8), furMat);
       flLeg.position.set(-0.09, 0.11, 0.14);
-      const frLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.032, 0.22, 8), whiteMat);
+      const frLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.032, 0.22, 8), furMat);
       frLeg.position.set(0.09, 0.11, 0.14);
-      const blLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.034, 0.22, 8), whiteMat);
+      const blLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.034, 0.22, 8), furMat);
       blLeg.position.set(-0.09, 0.11, -0.14);
-      const brLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.034, 0.22, 8), whiteMat);
+      const brLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.034, 0.22, 8), furMat);
       brLeg.position.set(0.09, 0.11, -0.14);
       bodyGroup.add(flLeg, frLeg, blLeg, brLeg);
 
-      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.22, 8), blackMat);
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.22, 8), isBlack ? furMat : darkMat);
       tail.position.set(0, 0.36, -0.26);
       tail.rotation.x = -0.6;
       bodyGroup.add(tail);
 
       g.userData = { bodyGroup, flLeg, frLeg, blLeg, brLeg, tail };
+      return g;
+    }
+
+    function buildElephantMesh() {
+      const g = new THREE.Group();
+      const bodyMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.6 });
+      const patchMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.6 });
+      const earMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.6 });
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+
+      const bodyGroup = new THREE.Group();
+      g.add(bodyGroup);
+
+      const torso = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 12), bodyMat);
+      torso.scale.set(0.95, 0.9, 1.3);
+      torso.position.set(0, 0.44, 0);
+      torso.castShadow = true;
+      bodyGroup.add(torso);
+
+      const patch = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), patchMat);
+      patch.position.set(0.14, 0.48, -0.06);
+      bodyGroup.add(patch);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 14), bodyMat);
+      head.position.set(0, 0.62, 0.32);
+      head.castShadow = true;
+      bodyGroup.add(head);
+
+      [-0.26, 0.26].forEach((ex) => {
+        const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.04, 12), earMat);
+        ear.rotation.z = Math.PI / 2;
+        ear.rotation.y = ex * 0.8;
+        ear.position.set(ex, 0.64, 0.26);
+        bodyGroup.add(ear);
+      });
+
+      [-0.09, 0.09].forEach((ex) => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), eyeMat);
+        eye.position.set(ex, 0.67, 0.51);
+        bodyGroup.add(eye);
+      });
+
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.035, 0.38, 10), patchMat);
+      trunk.position.set(0, 0.46, 0.56);
+      trunk.rotation.x = -0.35;
+      bodyGroup.add(trunk);
+
+      const flLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.085, 0.34, 10), bodyMat);
+      flLeg.position.set(-0.15, 0.17, 0.2);
+      const frLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.085, 0.34, 10), bodyMat);
+      frLeg.position.set(0.15, 0.17, 0.2);
+      const blLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.085, 0.34, 10), patchMat);
+      blLeg.position.set(-0.15, 0.17, -0.2);
+      const brLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.085, 0.34, 10), patchMat);
+      brLeg.position.set(0.15, 0.17, -0.2);
+      bodyGroup.add(flLeg, frLeg, blLeg, brLeg);
+
+      g.scale.setScalar(1.32);
+      g.userData = { bodyGroup, flLeg, frLeg, blLeg, brLeg, trunk };
+      return g;
+    }
+
+    function buildDeerMesh() {
+      const g = new THREE.Group();
+      const brownMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.6 });
+      const bellyMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.6 });
+      const hornMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.65 });
+      const darkMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+
+      const bodyGroup = new THREE.Group();
+      g.add(bodyGroup);
+
+      const torso = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), brownMat);
+      torso.scale.set(0.85, 0.85, 1.5);
+      torso.position.set(0, 0.42, 0);
+      torso.castShadow = true;
+      bodyGroup.add(torso);
+
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.32, 10), brownMat);
+      neck.position.set(0, 0.62, 0.22);
+      neck.rotation.x = 0.25;
+      bodyGroup.add(neck);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 14), brownMat);
+      head.position.set(0, 0.78, 0.3);
+      head.castShadow = true;
+      bodyGroup.add(head);
+
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), darkMat);
+      nose.position.set(0, 0.76, 0.44);
+      bodyGroup.add(nose);
+
+      [-0.07, 0.07].forEach((ex) => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.038, 8, 8), darkMat);
+        eye.position.set(ex, 0.8, 0.4);
+        bodyGroup.add(eye);
+      });
+
+      // Branched antlers with glowing Christmas lights!
+      const bulbs = [];
+      const bulbColors = [0xdc2626, 0xfacc15, 0x22c55e, 0x38bdf8];
+      [-0.1, 0.1].forEach((ex, sideIdx) => {
+        const antler = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.02, 0.38, 6), hornMat);
+        antler.position.set(ex * 1.3, 1.02, 0.28);
+        antler.rotation.z = -ex * 2.2;
+        const tine = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.014, 0.18, 6), hornMat);
+        tine.position.set(ex * 1.8, 1.04, 0.32);
+        tine.rotation.z = ex * 3.0;
+        bodyGroup.add(antler, tine);
+
+        const bMat = new THREE.MeshStandardMaterial({
+          color: bulbColors[sideIdx * 2],
+          emissive: bulbColors[sideIdx * 2],
+          emissiveIntensity: 0.9
+        });
+        const bulb1 = new THREE.Mesh(new THREE.SphereGeometry(0.038, 8, 8), bMat);
+        bulb1.position.set(ex * 1.7, 1.12, 0.28);
+        const bMat2 = new THREE.MeshStandardMaterial({
+          color: bulbColors[sideIdx * 2 + 1],
+          emissive: bulbColors[sideIdx * 2 + 1],
+          emissiveIntensity: 0.9
+        });
+        const bulb2 = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), bMat2);
+        bulb2.position.set(ex * 0.9, 0.62, 0.34);
+        bodyGroup.add(bulb1, bulb2);
+        bulbs.push(bMat, bMat2);
+      });
+
+      const flLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.028, 0.36, 8), brownMat);
+      flLeg.position.set(-0.09, 0.18, 0.16);
+      const frLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.028, 0.36, 8), brownMat);
+      frLeg.position.set(0.09, 0.18, 0.16);
+      const blLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.028, 0.36, 8), brownMat);
+      blLeg.position.set(-0.09, 0.18, -0.16);
+      const brLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.028, 0.36, 8), brownMat);
+      brLeg.position.set(0.09, 0.18, -0.16);
+      bodyGroup.add(flLeg, frLeg, blLeg, brLeg);
+
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.14, 6), bellyMat);
+      tail.position.set(0, 0.48, -0.28);
+      tail.rotation.x = -0.6;
+      bodyGroup.add(tail);
+
+      g.userData = { bodyGroup, flLeg, frLeg, blLeg, brLeg, tail, bulbs };
+      return g;
+    }
+
+    function buildDucklingMesh() {
+      const g = new THREE.Group();
+      const yellowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 });
+      const orangeMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.45 });
+      const darkMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+
+      const bodyGroup = new THREE.Group();
+      g.add(bodyGroup);
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), yellowMat);
+      body.scale.set(0.9, 0.85, 1.25);
+      body.position.set(0, 0.18, 0);
+      body.castShadow = true;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 12), yellowMat);
+      head.position.set(0, 0.34, 0.14);
+      const bill = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.035, 0.09), orangeMat);
+      bill.position.set(0, 0.32, 0.25);
+      [-0.05, 0.05].forEach((ex) => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 8), darkMat);
+        eye.position.set(ex, 0.37, 0.22);
+        bodyGroup.add(eye);
+      });
+      bodyGroup.add(body, head, bill);
+      g.userData = { bodyGroup };
       return g;
     }
 
@@ -1983,7 +2338,8 @@
         style === 'envy' ? 0x38bdf8 :
         style === 'duck' ? 0xffffff :
         style === 'bear' ? 0xb45309 :
-        style === 'fox' ? 0xf97316 :
+        style === 'fox' || style === 'nick' ? 0xf97316 :
+        style === 'judy' ? 0x9ca3af :
         style === 'sully' ? 0x2dd4bf :
         style === 'mike' ? 0x84cc16 :
         style === 'sonic' ? 0x2563eb :
@@ -1993,6 +2349,8 @@
       const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
       const legMat =
         style === 'fox' ? new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.6 }) :
+        style === 'nick' ? new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.6 }) :
+        style === 'judy' ? new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.6 }) :
         style === 'mike' ? new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.6 }) :
         style === 'sully' ? headMat :
         style === 'sonic' ? new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 }) : darkMat;
@@ -2189,7 +2547,7 @@
         g.add(crown, backHair, dressSkirt);
       }
 
-      if (style === 'fox') {
+      if (style === 'fox' || style === 'nick') {
         [-0.17, 0.17].forEach((ex) => {
           const ear = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.24, 6), headMat);
           ear.position.set(ex, 1.41, 0);
@@ -2204,17 +2562,42 @@
         const tail = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.42, 10), headMat);
         tail.rotation.x = -Math.PI / 3;
         tail.position.set(0, 0.55, -0.32);
-        // Red headphones + headband
-        const band = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.022, 8, 20, Math.PI), darkMat);
-        band.position.y = 1.18;
-        const hpMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.3 });
-        [-0.25, 0.25].forEach((ex) => {
-          const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.055, 12), hpMat);
-          cup.rotation.z = Math.PI / 2;
-          cup.position.set(ex, 1.18, 0);
-          g.add(cup);
+        if (style === 'fox') {
+          const band = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.022, 8, 20, Math.PI), darkMat);
+          band.position.y = 1.18;
+          const hpMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.3 });
+          [-0.25, 0.25].forEach((ex) => {
+            const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.055, 12), hpMat);
+            cup.rotation.z = Math.PI / 2;
+            cup.position.set(ex, 1.18, 0);
+            g.add(cup);
+          });
+          g.add(band);
+        } else {
+          // Purple tie for Nick Wilde
+          const tie = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.32, 0.04), new THREE.MeshStandardMaterial({ color: 0x6d28d9 }));
+          tie.position.set(0, 0.72, 0.22);
+          g.add(tie);
+        }
+        g.add(muzzle, nose, tail);
+      } else if (style === 'judy') {
+        // Tall rabbit ears with pink inner lining + blue police vest
+        const pinkInner = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.6 });
+        [-0.1, 0.1].forEach((ex) => {
+          const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.42, 8), headMat);
+          ear.position.set(ex, 1.5, 0);
+          ear.rotation.z = -ex * 0.8;
+          const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.34, 8), pinkInner);
+          inner.position.set(ex, 1.5, 0.025);
+          inner.rotation.z = -ex * 0.8;
+          g.add(ear, inner);
         });
-        g.add(muzzle, nose, tail, band);
+        const badge = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.7 }));
+        badge.position.set(0.11, 0.76, 0.22);
+        const cottonTail = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), whiteMat);
+        cottonTail.position.set(0, 0.48, -0.24);
+        g.add(badge, cottonTail);
+        g.scale.setScalar(0.84);
       } else if (style === 'bear') {
         [-0.17, 0.17].forEach((ex) => {
           const ear = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), headMat);
@@ -2633,8 +3016,11 @@
     }
 
     function getAgentRadius(c) {
-      if (c.kind === 'cat' || c.kind === 'dog') return 0.34;
-      if (c.workId === 'w1-1-sully') return 0.62;
+      if (c.workId === 'w6-5') return 0.48;
+      if (c.kind === 'cat' || c.kind === 'dog' || c.kind === 'duckling') return 0.34;
+      if (c.kind === 'elephant') return 0.68;
+      if (c.workId === 'w1-1-sully') return 0.6;
+      if (c.kind === 'deer') return 0.42;
       if (c.workId === 'w1-1-mike') return 0.32;
       return 0.44;
     }
@@ -2694,7 +3080,7 @@
       for (let i = 0; i < roamCompanions.length; i++) {
         const other = roamCompanions[i];
         if (other === agent || other.group.position.y >= 0.2 || other.mode === 'sit') continue;
-        if (other.kind !== 'walker' && other.kind !== 'dog' && other.kind !== 'cat') continue;
+        if (other.kind !== 'walker' && other.kind !== 'dog' && other.kind !== 'cat' && other.kind !== 'elephant' && other.kind !== 'deer' && other.kind !== 'duckling' && other.kind !== 'paint_tube') continue;
         const dx = pos.x - other.group.position.x;
         const dz = pos.z - other.group.position.z;
         const d = Math.hypot(dx, dz);
@@ -2736,6 +3122,10 @@
       const floorAgents = roamCompanions.filter(
         (c) =>
           (c.kind === 'dog' ||
+            c.kind === 'elephant' ||
+            c.kind === 'deer' ||
+            c.kind === 'duckling' ||
+            c.kind === 'paint_tube' ||
             (c.kind === 'walker' && c.mode !== 'sit') ||
             (c.kind === 'cat' && (c.mode === 'roam' || c.mode === 'to_pedestal' || c.mode === 'to_bench'))) &&
           c.group.position.y < 0.2
@@ -2806,6 +3196,74 @@
       };
 
       // Special multi-character artworks!
+      if (workId === 'w6-1') {
+        spawnWalker('w6-1-nick', 'nick', 0x0d9488);
+        spawnWalker('w6-1-judy', 'judy', 0x1d4ed8);
+        return;
+      }
+      if (workId === 'w6-2') {
+        ['w6-2-d1', 'w6-2-d2'].forEach((dId) => {
+          if (roamCompanions.some((c) => c.workId === dId)) return;
+          if (roamCompanions.length >= 12) {
+            const oldest = roamCompanions.shift();
+            scene.remove(oldest.group);
+          }
+          const dg = buildDucklingMesh();
+          dg.position.copy(pickSafeFloorPoint());
+          scene.add(dg);
+          roamCompanions.push({
+            workId: dId,
+            kind: 'duckling',
+            group: dg,
+            target: pickSafeFloorPoint(),
+            speed: 1.35 + Math.random() * 0.3,
+            phase: Math.random() * Math.PI * 2
+          });
+        });
+        playDuckQuack();
+        return;
+      }
+      if (workId === 'w6-3' || workId === 'w6-4' || workId === 'w6-5') {
+        if (roamCompanions.some((c) => c.workId === workId)) {
+          if (workId === 'w6-3') {
+            lastElephantSound = performance.now();
+            playElephantTrumpet();
+          } else if (workId === 'w6-4') {
+            playDeerCall();
+          } else if (workId === 'w6-5') {
+            lastDogSound = performance.now();
+            playBigDogBark();
+          }
+          return;
+        }
+        if (roamCompanions.length >= 12) {
+          const oldest = roamCompanions.shift();
+          scene.remove(oldest.group);
+        }
+        const grp =
+          workId === 'w6-3' ? buildElephantMesh() :
+          workId === 'w6-4' ? buildDeerMesh() : buildDogMesh('black');
+        grp.position.copy(pickSafeFloorPoint());
+        scene.add(grp);
+        roamCompanions.push({
+          workId,
+          kind: workId === 'w6-3' ? 'elephant' : workId === 'w6-4' ? 'deer' : 'dog',
+          group: grp,
+          target: pickSafeFloorPoint(),
+          speed: workId === 'w6-3' ? 1.35 : 1.85,
+          phase: Math.random() * Math.PI * 2
+        });
+        if (workId === 'w6-3') {
+          lastElephantSound = performance.now();
+          playElephantTrumpet();
+        } else if (workId === 'w6-4') {
+          playDeerCall();
+        } else if (workId === 'w6-5') {
+          lastDogSound = performance.now();
+          playBigDogBark();
+        }
+        return;
+      }
       if (workId === 'w1-1') {
         spawnWalker('w1-1-sully', 'sully', 0x2dd4bf);
         spawnWalker('w1-1-mike', 'mike', 0x84cc16);
@@ -2826,6 +3284,10 @@
             speed: 1.95,
             phase: Math.random() * Math.PI * 2
           });
+          lastDogSound = performance.now();
+          playDogBark();
+        } else {
+          lastDogSound = performance.now();
           playDogBark();
         }
         return;
@@ -2870,8 +3332,17 @@
         return;
       }
 
-      // Avoid duplicating same work's companion; cap roaming companions at 12
-      if (roamCompanions.some((c) => c.workId === workId)) return;
+      // Avoid duplicating same work's companion; if animal already exists, play its sound on re-click
+      if (roamCompanions.some((c) => c.workId === workId)) {
+        if (spec.kind === 'bird') {
+          lastBirdSound = performance.now();
+          playEagleScreech();
+        } else if (spec.kind === 'fish' || spec.kind === 'leviathan' || spec.kind === 'mermaid') {
+          lastOceanSound = performance.now();
+          playOceanWave();
+        }
+        return;
+      }
       if (roamCompanions.length >= 12) {
         const oldest = roamCompanions.shift();
         scene.remove(oldest.group);
@@ -3341,7 +3812,7 @@
               c.timer = 0;
             }
           }
-        } else if (c.kind === 'dog') {
+        } else if (c.kind === 'dog' || c.kind === 'elephant' || c.kind === 'deer' || c.kind === 'duckling') {
           const ud = c.group.userData;
           if (c.group.position.distanceTo(c.target) < 0.45) {
             c.target.copy(pickSafeFloorPoint());
@@ -3353,13 +3824,21 @@
           if (moved.lengthSq() > 0.00001) {
             c.group.rotation.y += shortestAngleDiff(c.group.rotation.y, Math.atan2(moved.x, moved.z)) * Math.min(1, dt * 8);
           }
-          const trot = Math.sin(now * 0.014 + c.phase);
+          const trot = Math.sin(now * 0.013 + c.phase);
           ud.bodyGroup.position.y = Math.abs(trot) * 0.035;
-          ud.flLeg.rotation.x = trot * 0.55;
-          ud.brLeg.rotation.x = trot * 0.55;
-          ud.frLeg.rotation.x = -trot * 0.55;
-          ud.blLeg.rotation.x = -trot * 0.55;
-          ud.tail.rotation.z = Math.sin(now * 0.018 + c.phase) * 0.45;
+          if (ud.flLeg) {
+            ud.flLeg.rotation.x = trot * 0.5;
+            ud.brLeg.rotation.x = trot * 0.5;
+            ud.frLeg.rotation.x = -trot * 0.5;
+            ud.blLeg.rotation.x = -trot * 0.5;
+          }
+          if (ud.tail) ud.tail.rotation.z = Math.sin(now * 0.016 + c.phase) * 0.45;
+          if (ud.trunk) ud.trunk.rotation.x = -0.35 + Math.sin(now * 0.006 + c.phase) * 0.25;
+          if (ud.bulbs) {
+            ud.bulbs.forEach((bMat, idx) => {
+              bMat.emissiveIntensity = 0.55 + 0.55 * Math.sin(now * 0.005 + idx * 1.4);
+            });
+          }
         } else if (c.kind === 'walker') {
           const ud = c.group.userData;
           c.timer += dt;
@@ -3484,12 +3963,17 @@
       resolveFloorAgentCollisions();
 
       // Periodic ambient sounds for eagle screech, ocean tide swells, cat meows & dog barks
-      let hasBird = false, hasCat = false, hasDog = false, hasSea = false;
+      let hasBird = false, hasCat = false, hasPuppy = false, hasBigDog = false, hasElephant = false, hasSea = false;
       for (let i = 0; i < roamCompanions.length; i++) {
-        const k = roamCompanions[i].kind;
+        const rc = roamCompanions[i];
+        const k = rc.kind;
         if (k === 'bird') hasBird = true;
         else if (k === 'cat') hasCat = true;
-        else if (k === 'dog') hasDog = true;
+        else if (k === 'elephant') hasElephant = true;
+        else if (k === 'dog') {
+          if (rc.workId === 'w6-5') hasBigDog = true;
+          else hasPuppy = true;
+        }
         else if (k === 'fish' || k === 'leviathan') hasSea = true;
       }
       if (hasBird && now - lastBirdSound > 35000) {
@@ -3504,9 +3988,17 @@
         lastCatSound = now;
         playCatMeow();
       }
-      if (hasDog && now - lastDogSound > 35000) {
+      if (hasPuppy && now - lastDogSound > 35000) {
         lastDogSound = now;
         playDogBark();
+      }
+      if (hasBigDog && now - lastDogSound > 35000) {
+        lastDogSound = now;
+        playBigDogBark();
+      }
+      if (hasElephant && now - lastElephantSound > 38000) {
+        lastElephantSound = now;
+        playElephantTrumpet();
       }
 
       if (firstPersonHand) {
