@@ -2060,7 +2060,40 @@
     });
     window.addEventListener('keyup', (e) => keys.delete(e.code));
 
+    let touchLookActive = false;
+    let touchPressTimer = null;
+    let activeTouchId = null;
+
+    const clearTouchLook = () => {
+      if (touchPressTimer) {
+        clearTimeout(touchPressTimer);
+        touchPressTimer = null;
+      }
+      touchLookActive = false;
+      activeTouchId = null;
+      stageWrap.classList.remove('is-touch-looking');
+    };
+
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
     canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') {
+        clearTouchLook();
+        activeTouchId = e.pointerId;
+        isDragging = true;
+        dragMoved = false;
+        prevPointer = { x: e.clientX, y: e.clientY };
+        downPointer = { x: e.clientX, y: e.clientY };
+        touchPressTimer = setTimeout(() => {
+          if (isDragging && !dragMoved && activeTouchId === e.pointerId) {
+            touchLookActive = true;
+            glideTarget = null;
+            stageWrap.classList.add('is-touch-looking');
+            if (navigator.vibrate) navigator.vibrate(15);
+          }
+        }, 260);
+        return;
+      }
       isDragging = true;
       dragMoved = false;
       prevPointer = { x: e.clientX, y: e.clientY };
@@ -2068,9 +2101,19 @@
       glideTarget = null;
     });
 
+    canvas.addEventListener(
+      'touchmove',
+      (e) => {
+        if (touchLookActive) {
+          e.preventDefault();
+        }
+      },
+      { passive: false }
+    );
+
     window.addEventListener('pointermove', (e) => {
       if (!isDragging) {
-        if (e.target === canvas) {
+        if (e.target === canvas && e.pointerType !== 'touch') {
           const rect = canvas.getBoundingClientRect();
           pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
           pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -2082,22 +2125,51 @@
       }
       const dx = e.clientX - prevPointer.x;
       const dy = e.clientY - prevPointer.y;
-      if (Math.hypot(e.clientX - downPointer.x, e.clientY - downPointer.y) > 8) {
+      const movedDist = Math.hypot(e.clientX - downPointer.x, e.clientY - downPointer.y);
+
+      if (e.pointerType === 'touch') {
+        if (!touchLookActive) {
+          // Swiping immediately without long-press -> let page scroll naturally
+          if (movedDist > 10) {
+            isDragging = false;
+            dragMoved = true;
+            clearTouchLook();
+          }
+          return;
+        }
+        if (movedDist > 8) dragMoved = true;
+        player.yaw -= dx * 0.0052;
+        player.pitch = Math.max(-0.65, Math.min(0.65, player.pitch - dy * 0.004));
+        prevPointer = { x: e.clientX, y: e.clientY };
+        return;
+      }
+
+      if (movedDist > 8) {
         dragMoved = true;
       }
       if (dragMoved) {
         player.yaw -= dx * 0.0042;
-        player.pitch = Math.max(-0.55, Math.min(0.55, player.pitch - dy * 0.0032));
+        player.pitch = Math.max(-0.65, Math.min(0.65, player.pitch - dy * 0.0032));
       }
       prevPointer = { x: e.clientX, y: e.clientY };
     });
 
-    window.addEventListener('pointerup', (e) => {
-      if (!isDragging) return;
+    const finishPointer = (e) => {
+      if (!isDragging) {
+        clearTouchLook();
+        return;
+      }
+      const wasTouchLook = touchLookActive;
       isDragging = false;
-      if (!dragMoved && e.target === canvas) {
+      clearTouchLook();
+      if (!dragMoved && !wasTouchLook && e.target === canvas) {
         handleCanvasClick(e);
       }
+    };
+    window.addEventListener('pointerup', finishPointer);
+    window.addEventListener('pointercancel', () => {
+      isDragging = false;
+      clearTouchLook();
     });
 
     document.querySelectorAll('.dpad-btn').forEach((btn) => {
@@ -5259,7 +5331,7 @@
     const magnifier = document.getElementById('modal-magnifier');
     if (modalImgCol && modalImg && magnifier) {
       const ZOOM = 2.6;
-      const updateMagnifier = (e) => {
+      const updateMagnifier = (e, isTouch) => {
         const natW = modalImg.naturalWidth;
         const natH = modalImg.naturalHeight;
         if (!natW || !natH) {
@@ -5285,22 +5357,46 @@
         const lensH = magnifier.offsetHeight || 176;
         const cx = e.clientX - colRect.left;
         const cy = e.clientY - colRect.top;
+        // On touch devices, lift lens above fingertip so finger doesn't cover the magnified view
+        const topOffset = isTouch ? Math.max(4, cy - lensH * 0.88) : cy - lensH / 2;
 
         magnifier.classList.remove('hidden');
-        magnifier.style.left = `${cx - lensW / 2}px`;
-        magnifier.style.top = `${cy - lensH / 2}px`;
+        magnifier.style.left = `${Math.max(4, Math.min(colRect.width - lensW - 4, cx - lensW / 2))}px`;
+        magnifier.style.top = `${topOffset}px`;
         magnifier.style.backgroundImage = `url("${modalImg.src}")`;
         magnifier.style.backgroundSize = `${drawW * ZOOM}px ${drawH * ZOOM}px`;
         magnifier.style.backgroundPosition = `${-(ix * ZOOM - lensW / 2)}px ${-(iy * ZOOM - lensH / 2)}px`;
       };
 
+      let touchMagnifying = false;
+      modalImgCol.addEventListener('contextmenu', (e) => e.preventDefault());
+      modalImgCol.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'touch') {
+          touchMagnifying = true;
+          updateMagnifier(e, true);
+        }
+      });
       modalImgCol.addEventListener('pointermove', (e) => {
-        if (e.pointerType === 'touch') return;
-        updateMagnifier(e);
+        if (e.pointerType === 'touch') {
+          if (touchMagnifying) updateMagnifier(e, true);
+          return;
+        }
+        updateMagnifier(e, false);
       });
-      modalImgCol.addEventListener('pointerleave', () => {
+      modalImgCol.addEventListener(
+        'touchmove',
+        (e) => {
+          if (touchMagnifying) e.preventDefault();
+        },
+        { passive: false }
+      );
+      const hideMagnifier = () => {
+        touchMagnifying = false;
         magnifier.classList.add('hidden');
-      });
+      };
+      modalImgCol.addEventListener('pointerup', hideMagnifier);
+      modalImgCol.addEventListener('pointercancel', hideMagnifier);
+      modalImgCol.addEventListener('pointerleave', hideMagnifier);
     }
 
     document.getElementById('modal-jump-3d-btn').addEventListener('click', () => {
