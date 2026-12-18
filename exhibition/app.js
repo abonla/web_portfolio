@@ -513,6 +513,7 @@
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.localClippingEnabled = true;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x090a0e);
@@ -743,11 +744,12 @@
       { w: 0.12, d: skyD, x: skyW / 2, z: 0 }
     ].forEach((s) => {
       const wall = new THREE.Mesh(new THREE.BoxGeometry(s.w, 0.44, s.d), shaftMat);
-      wall.position.set(s.x, ROOM_H + 0.2, s.z);
+      wall.position.set(s.x, ROOM_H + 0.22, s.z);
       scene.add(wall);
     });
 
-    // Semi-transparent glass skylight pane with dynamic raindrop & snow-on-glass effects
+    // Semi-transparent glass skylight pane embedded in upper half of the recessed frame (above the beams)
+    const glassY = ROOM_H + 0.26;
     const glassCanvas = document.createElement('canvas');
     glassCanvas.width = 512;
     glassCanvas.height = 308;
@@ -765,7 +767,7 @@
       })
     );
     skylightGlass.rotation.x = Math.PI / 2;
-    skylightGlass.position.set(0, ROOM_H + 0.02, 0);
+    skylightGlass.position.set(0, glassY, 0);
     scene.add(skylightGlass);
 
     // Dynamic outdoor sky canvas (starry night, soft seamless clouds, moving moon & sun)
@@ -785,11 +787,18 @@
     skyBackdrop.rotation.y = Math.PI / 2;
     scene.add(skyBackdrop);
 
-    // Large 3D Perspective Rainbow Arch spanning wider than the skylight opening (ends hidden past frame)
+    // Large 3D Perspective Rainbow Arch clipped strictly inside the 10x6 skylight opening & above ceiling
     const rainbowGroup = new THREE.Group();
-    rainbowGroup.position.set(0, ROOM_H - 0.55, -0.6);
-    rainbowGroup.rotation.x = 0.28;
+    rainbowGroup.position.set(0, ROOM_H + 0.14, -0.4);
+    rainbowGroup.rotation.x = 0.24;
     rainbowGroup.rotation.y = 0.14;
+    const rainbowClip = [
+      new THREE.Plane(new THREE.Vector3(0, 1, 0), -(ROOM_H + 0.08)),
+      new THREE.Plane(new THREE.Vector3(1, 0, 0), skyW / 2 - 0.12),
+      new THREE.Plane(new THREE.Vector3(-1, 0, 0), skyW / 2 - 0.12),
+      new THREE.Plane(new THREE.Vector3(0, 0, 1), skyD / 2 - 0.12),
+      new THREE.Plane(new THREE.Vector3(0, 0, -1), skyD / 2 - 0.12)
+    ];
     const rainbowMats = [];
     const rbColors = [0xef4444, 0xf97316, 0xfacc15, 0x22c55e, 0x38bdf8, 0xa855f7];
     rbColors.forEach((col, idx) => {
@@ -798,10 +807,11 @@
         transparent: true,
         opacity: 0,
         depthWrite: false,
-        side: THREE.DoubleSide
+        side: THREE.DoubleSide,
+        clippingPlanes: rainbowClip
       });
       const arc = new THREE.Mesh(
-        new THREE.TorusGeometry(6.3 - idx * 0.14, 0.075, 8, 56, Math.PI),
+        new THREE.TorusGeometry(6.0 - idx * 0.13, 0.072, 8, 56, Math.PI),
         mat
       );
       rainbowGroup.add(arc);
@@ -860,6 +870,164 @@
     });
     const snowPoints = new THREE.Points(snowGeo, snowMat);
     scene.add(snowPoints);
+
+    // Sparse daytime roof silhouettes walking across the skylight & occasionally crouching to peek inside
+    const roofClip = [
+      new THREE.Plane(new THREE.Vector3(1, 0, 0), skyW / 2 - 0.08),
+      new THREE.Plane(new THREE.Vector3(-1, 0, 0), skyW / 2 - 0.08),
+      new THREE.Plane(new THREE.Vector3(0, 0, 1), skyD / 2 - 0.08),
+      new THREE.Plane(new THREE.Vector3(0, 0, -1), skyD / 2 - 0.08)
+    ];
+    const roofSilMat = new THREE.MeshBasicMaterial({
+      color: 0x07090e,
+      transparent: true,
+      opacity: 0.82,
+      clippingPlanes: roofClip
+    });
+    function buildRoofSilhouette() {
+      const g = new THREE.Group();
+      const body = new THREE.Group();
+      g.add(body);
+
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 0.56, 10), roofSilMat);
+      torso.position.y = 0.92;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.155, 12, 12), roofSilMat);
+      head.position.y = 1.36;
+
+      // Proper shoulder pivots at y=1.14 so arms swing from the shoulder
+      const makeArmPivot = (x) => {
+        const pivot = new THREE.Group();
+        pivot.position.set(x, 1.14, 0);
+        const limb = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.038, 0.48, 8), roofSilMat);
+        limb.position.y = -0.24;
+        pivot.add(limb);
+        return pivot;
+      };
+      const armL = makeArmPivot(-0.22);
+      const armR = makeArmPivot(0.22);
+
+      // Proper hip pivots at y=0.64 so legs swing from the hip + feet at bottom
+      const makeLegPivot = (x) => {
+        const pivot = new THREE.Group();
+        pivot.position.set(x, 0.64, 0);
+        const limb = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.048, 0.62, 8), roofSilMat);
+        limb.position.y = -0.31;
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.05, 0.16), roofSilMat);
+        foot.position.set(0, -0.61, 0.04);
+        pivot.add(limb, foot);
+        return pivot;
+      };
+      const legL = makeLegPivot(-0.1);
+      const legR = makeLegPivot(0.1);
+
+      // Umbrella held in right hand when raining
+      const umbrella = new THREE.Group();
+      umbrella.position.set(0, -0.44, 0.06);
+      umbrella.rotation.x = 1.15;
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.85, 6), roofSilMat);
+      shaft.position.y = 0.42;
+      const canopy = new THREE.Mesh(new THREE.ConeGeometry(0.52, 0.2, 14), roofSilMat);
+      canopy.position.y = 0.82;
+      umbrella.add(shaft, canopy);
+      umbrella.visible = false;
+      armR.add(umbrella);
+
+      body.add(torso, head, armL, armR, legL, legR);
+      g.userData = { body, torso, head, armL, armR, legL, legR, umbrella };
+      return g;
+    }
+
+    const roofWalkers = [];
+    let nextRoofSpawnAt = 4000;
+    function updateRoofSilhouettes(now, dt, dayFactor) {
+      const isDay = dayFactor > 0.45;
+      const isRaining = weatherType === 'rain';
+      if (isDay && roofWalkers.length < 2 && now >= nextRoofSpawnAt) {
+        nextRoofSpawnAt = now + 9000 + Math.random() * 11000;
+        const alongX = Math.random() < 0.65;
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        const startPos = alongX
+          ? new THREE.Vector3(-dir * (skyW / 2 + 0.6), glassY + 0.02, (Math.random() - 0.5) * (skyD - 1.6))
+          : new THREE.Vector3((Math.random() - 0.5) * (skyW - 2.0), glassY + 0.02, -dir * (skyD / 2 + 0.6));
+        const endPos = alongX
+          ? new THREE.Vector3(dir * (skyW / 2 + 0.8), glassY + 0.02, startPos.z + (Math.random() - 0.5) * 1.2)
+          : new THREE.Vector3(startPos.x + (Math.random() - 0.5) * 1.2, glassY + 0.02, dir * (skyD / 2 + 0.8));
+        const willPeek = Math.random() < 0.6;
+        const peekFrac = 0.32 + Math.random() * 0.36;
+        const peekPos = new THREE.Vector3().lerpVectors(startPos, endPos, peekFrac);
+        const mesh = buildRoofSilhouette();
+        mesh.position.copy(startPos);
+        scene.add(mesh);
+        roofWalkers.push({
+          mesh,
+          startPos,
+          endPos,
+          peekPos,
+          willPeek,
+          hasPeeked: false,
+          mode: 'walk',
+          peekTimer: 0,
+          crouchAmt: 0,
+          speed: 1.15 + Math.random() * 0.35,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+
+      for (let i = roofWalkers.length - 1; i >= 0; i--) {
+        const rw = roofWalkers[i];
+        const ud = rw.mesh.userData;
+        ud.umbrella.visible = isRaining;
+
+        if (rw.mode === 'walk') {
+          rw.crouchAmt = Math.max(0, rw.crouchAmt - dt * 2.5);
+          const dest = rw.willPeek && !rw.hasPeeked ? rw.peekPos : rw.endPos;
+          const toD = dest.clone().sub(rw.mesh.position);
+          toD.y = 0;
+          const dist = toD.length();
+          if (dist < 0.12) {
+            if (rw.willPeek && !rw.hasPeeked) {
+              rw.hasPeeked = true;
+              rw.mode = 'peek';
+              rw.peekTimer = 3.5 + Math.random() * 2.5;
+            } else {
+              scene.remove(rw.mesh);
+              roofWalkers.splice(i, 1);
+              continue;
+            }
+          } else {
+            const step = Math.min(dist, rw.speed * dt);
+            rw.mesh.position.addScaledVector(toD.divideScalar(dist), step);
+            const yaw = Math.atan2(toD.x, toD.z);
+            rw.mesh.rotation.y += shortestAngleDiff(rw.mesh.rotation.y, yaw) * Math.min(1, dt * 7);
+            const swing = Math.sin(now * 0.0065 + rw.phase) * 0.42;
+            ud.legL.rotation.x = swing;
+            ud.legR.rotation.x = -swing;
+            ud.armL.rotation.x = -swing * 0.65;
+            ud.armR.rotation.x = isRaining ? -1.15 : swing * 0.65;
+          }
+        } else if (rw.mode === 'peek') {
+          rw.crouchAmt = Math.min(1, rw.crouchAmt + dt * 2.2);
+          rw.peekTimer -= dt;
+          ud.legL.rotation.x = -rw.crouchAmt * 0.72;
+          ud.legR.rotation.x = -rw.crouchAmt * 0.72;
+          ud.armL.rotation.x = -rw.crouchAmt * 0.45;
+          ud.armR.rotation.x = isRaining ? -1.15 : -rw.crouchAmt * 0.45;
+          ud.head.rotation.y = Math.sin(now * 0.002 + rw.phase) * 0.32;
+          if (rw.peekTimer <= 0) {
+            rw.mode = 'walk';
+            ud.head.rotation.y = 0;
+          }
+        }
+
+        // Apply natural crouch posture (lowers hips & leans torso/head forward to peer down)
+        ud.body.position.y = -rw.crouchAmt * 0.24;
+        ud.torso.rotation.x = rw.crouchAmt * 0.46;
+        ud.armL.position.z = rw.crouchAmt * 0.14;
+        ud.armR.position.z = rw.crouchAmt * 0.14;
+        ud.head.position.set(0, 1.36 - rw.crouchAmt * 0.12, rw.crouchAmt * 0.26);
+        ud.head.rotation.x = rw.crouchAmt * 0.48;
+      }
+    }
 
     const skyStars = Array.from({ length: 95 }, () => ({
       x: Math.random() * skyCanvas.width,
@@ -1015,7 +1183,7 @@
           const rv = rainVel[i];
           rv.y -= rv.speed * dtSky;
           rv.x += 0.35 * dtSky;
-          if (rv.y < ROOM_H + 0.03) {
+          if (rv.y < glassY + 0.01) {
             rv.y = ROOM_H + 2.55;
             rv.x = (Math.random() - 0.5) * (skyW - 0.6);
             rv.z = (Math.random() - 0.5) * (skyD - 0.6);
@@ -1039,7 +1207,7 @@
           const sv = snowVel[i];
           sv.y -= sv.speed * dtSky;
           sv.x += Math.sin(tSec * 1.4 + sv.sway) * 0.28 * dtSky;
-          if (sv.y < ROOM_H + 0.03) {
+          if (sv.y < glassY + 0.01) {
             sv.y = ROOM_H + 2.55;
             sv.x = (Math.random() - 0.5) * (skyW - 0.6);
             sv.z = (Math.random() - 0.5) * (skyD - 0.6);
@@ -1151,16 +1319,17 @@
       }
 
       glassTex.needsUpdate = true;
+      updateRoofSilhouettes(now, dtSky, dayFactor);
     }
     updateSkylight(0);
 
-    // Skylight beams (under the glass skylight)
+    // Skylight beams embedded inside the lower half of the 0.44m recessed frame (under the glass)
     for (let bx = -4; bx <= 4; bx += 2) {
       const beam = new THREE.Mesh(
-        new THREE.BoxGeometry(0.14, 0.22, 6),
+        new THREE.BoxGeometry(0.14, 0.22, skyD - 0.12),
         new THREE.MeshStandardMaterial({ color: 0x1c1e26, roughness: 0.6 })
       );
-      beam.position.set(bx, ROOM_H - 0.11, 0);
+      beam.position.set(bx, ROOM_H + 0.11, 0);
       scene.add(beam);
     }
 
