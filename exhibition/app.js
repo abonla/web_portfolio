@@ -709,32 +709,515 @@
     addWall(ROOM_D, ROOM_H, -ROOM_W / 2, ROOM_H / 2, 0, Math.PI / 2); // West
     addWall(ROOM_D, ROOM_H, ROOM_W / 2, ROOM_H / 2, 0, -Math.PI / 2); // East
 
-    // Ceiling & Dim Twilight Skylight
+    // Ceiling with real 10x6 skylight cutout, recessed glass pane & dynamic starry sky / sun-moon / clouds
+    const skyW = 10;
+    const skyD = 6;
+    const ceilShape = new THREE.Shape();
+    ceilShape.moveTo(-ROOM_W / 2, -ROOM_D / 2);
+    ceilShape.lineTo(ROOM_W / 2, -ROOM_D / 2);
+    ceilShape.lineTo(ROOM_W / 2, ROOM_D / 2);
+    ceilShape.lineTo(-ROOM_W / 2, ROOM_D / 2);
+    ceilShape.closePath();
+    const skyHole = new THREE.Path();
+    skyHole.moveTo(-skyW / 2, -skyD / 2);
+    skyHole.lineTo(-skyW / 2, skyD / 2);
+    skyHole.lineTo(skyW / 2, skyD / 2);
+    skyHole.lineTo(skyW / 2, -skyD / 2);
+    skyHole.closePath();
+    ceilShape.holes.push(skyHole);
+
     const ceiling = new THREE.Mesh(
-      new THREE.PlaneGeometry(ROOM_W, ROOM_D),
-      new THREE.MeshStandardMaterial({ color: 0x0b0c10, roughness: 0.95 })
+      new THREE.ShapeGeometry(ceilShape),
+      new THREE.MeshStandardMaterial({ color: 0x0b0c10, roughness: 0.95, side: THREE.DoubleSide })
     );
     ceiling.rotation.x = Math.PI / 2;
     ceiling.position.y = ROOM_H;
     scene.add(ceiling);
 
-    const skylight = new THREE.Mesh(
-      new THREE.PlaneGeometry(10, 6),
-      new THREE.MeshBasicMaterial({ color: 0x161b26 })
-    );
-    skylight.rotation.x = Math.PI / 2;
-    skylight.position.set(0, ROOM_H - 0.02, 0);
-    scene.add(skylight);
+    // Recessed skylight shaft frame
+    const shaftMat = new THREE.MeshStandardMaterial({ color: 0x151821, roughness: 0.7 });
+    [
+      { w: skyW + 0.2, d: 0.12, x: 0, z: -skyD / 2 },
+      { w: skyW + 0.2, d: 0.12, x: 0, z: skyD / 2 },
+      { w: 0.12, d: skyD, x: -skyW / 2, z: 0 },
+      { w: 0.12, d: skyD, x: skyW / 2, z: 0 }
+    ].forEach((s) => {
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(s.w, 0.44, s.d), shaftMat);
+      wall.position.set(s.x, ROOM_H + 0.2, s.z);
+      scene.add(wall);
+    });
 
-    // Skylight beams
+    // Semi-transparent glass skylight pane with dynamic raindrop & snow-on-glass effects
+    const glassCanvas = document.createElement('canvas');
+    glassCanvas.width = 512;
+    glassCanvas.height = 308;
+    const glassCtx = glassCanvas.getContext('2d');
+    const glassTex = new THREE.CanvasTexture(glassCanvas);
+    glassTex.encoding = THREE.sRGBEncoding;
+
+    const skylightGlass = new THREE.Mesh(
+      new THREE.PlaneGeometry(skyW, skyD),
+      new THREE.MeshBasicMaterial({
+        map: glassTex,
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false
+      })
+    );
+    skylightGlass.rotation.x = Math.PI / 2;
+    skylightGlass.position.set(0, ROOM_H + 0.02, 0);
+    scene.add(skylightGlass);
+
+    // Dynamic outdoor sky canvas (starry night, soft seamless clouds, moving moon & sun)
+    const skyCanvas = document.createElement('canvas');
+    skyCanvas.width = 1024;
+    skyCanvas.height = 614;
+    const skyCtx = skyCanvas.getContext('2d');
+    const skyTex = new THREE.CanvasTexture(skyCanvas);
+    skyTex.encoding = THREE.sRGBEncoding;
+    skyTex.wrapS = THREE.RepeatWrapping;
+
+    const skyBackdrop = new THREE.Mesh(
+      new THREE.SphereGeometry(6.2, 32, 18, 0, Math.PI * 2, 0, Math.PI / 2),
+      new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide })
+    );
+    skyBackdrop.position.set(0, ROOM_H + 0.05, 0);
+    skyBackdrop.rotation.y = Math.PI / 2;
+    scene.add(skyBackdrop);
+
+    // Large 3D Perspective Rainbow Arch spanning wider than the skylight opening (ends hidden past frame)
+    const rainbowGroup = new THREE.Group();
+    rainbowGroup.position.set(0, ROOM_H - 0.55, -0.6);
+    rainbowGroup.rotation.x = 0.28;
+    rainbowGroup.rotation.y = 0.14;
+    const rainbowMats = [];
+    const rbColors = [0xef4444, 0xf97316, 0xfacc15, 0x22c55e, 0x38bdf8, 0xa855f7];
+    rbColors.forEach((col, idx) => {
+      const mat = new THREE.MeshBasicMaterial({
+        color: col,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      const arc = new THREE.Mesh(
+        new THREE.TorusGeometry(6.3 - idx * 0.14, 0.075, 8, 56, Math.PI),
+        mat
+      );
+      rainbowGroup.add(arc);
+      rainbowMats.push(mat);
+    });
+    scene.add(rainbowGroup);
+
+    // 3D Falling Rain Streaks (falling from high above down onto the skylight glass)
+    const rainCount = 110;
+    const rainPos = new Float32Array(rainCount * 6);
+    const rainVel = Array.from({ length: rainCount }, () => ({
+      x: (Math.random() - 0.5) * (skyW - 0.6),
+      y: ROOM_H + 0.05 + Math.random() * 2.5,
+      z: (Math.random() - 0.5) * (skyD - 0.6),
+      speed: 4.5 + Math.random() * 3.0
+    }));
+    const rainGeo = new THREE.BufferGeometry();
+    rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+    const rainMat = new THREE.LineBasicMaterial({
+      color: 0xcbe7ff,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false
+    });
+    const rainLines = new THREE.LineSegments(rainGeo, rainMat);
+    scene.add(rainLines);
+
+    // 3D Falling Snowflakes (drifting from high above down onto the skylight glass)
+    const snowCount = 120;
+    const snowPos = new Float32Array(snowCount * 3);
+    const snowVel = Array.from({ length: snowCount }, () => ({
+      x: (Math.random() - 0.5) * (skyW - 0.6),
+      y: ROOM_H + 0.05 + Math.random() * 2.5,
+      z: (Math.random() - 0.5) * (skyD - 0.6),
+      speed: 0.65 + Math.random() * 0.55,
+      sway: Math.random() * Math.PI * 2
+    }));
+    const snowGeo = new THREE.BufferGeometry();
+    snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+    const snowSprite = document.createElement('canvas');
+    snowSprite.width = 32;
+    snowSprite.height = 32;
+    const sCtx = snowSprite.getContext('2d');
+    const sGrad = sCtx.createRadialGradient(16, 16, 1, 16, 16, 15);
+    sGrad.addColorStop(0, 'rgba(255,255,255,1)');
+    sGrad.addColorStop(0.5, 'rgba(230,244,255,0.65)');
+    sGrad.addColorStop(1, 'rgba(230,244,255,0)');
+    sCtx.fillStyle = sGrad;
+    sCtx.fillRect(0, 0, 32, 32);
+    const snowMat = new THREE.PointsMaterial({
+      size: 0.14,
+      map: new THREE.CanvasTexture(snowSprite),
+      transparent: true,
+      opacity: 0,
+      depthWrite: false
+    });
+    const snowPoints = new THREE.Points(snowGeo, snowMat);
+    scene.add(snowPoints);
+
+    const skyStars = Array.from({ length: 95 }, () => ({
+      x: Math.random() * skyCanvas.width,
+      y: Math.random() * skyCanvas.height,
+      r: 0.8 + Math.random() * 1.8,
+      phase: Math.random() * Math.PI * 2
+    }));
+    const skyClouds = Array.from({ length: 9 }, (_, idx) => ({
+      x: (idx / 9) * (skyCanvas.width + 260) - 130,
+      y: 70 + ((idx * 97) % (skyCanvas.height - 140)),
+      scale: 0.85 + (idx % 3) * 0.35,
+      speed: 7 + (idx % 4) * 3.0
+    }));
+    const skyPrecip = Array.from({ length: 75 }, () => ({
+      x: Math.random() * skyCanvas.width,
+      y: Math.random() * skyCanvas.height,
+      speed: 140 + Math.random() * 180,
+      size: 1.4 + Math.random() * 2.2,
+      sway: Math.random() * Math.PI * 2
+    }));
+    const glassDrops = Array.from({ length: 34 }, () => ({
+      x: Math.random() * glassCanvas.width,
+      y: Math.random() * glassCanvas.height,
+      r: 2 + Math.random() * 7,
+      life: Math.random(),
+      dx: (Math.random() - 0.5) * 8,
+      dy: 6 + Math.random() * 14
+    }));
+    const glassSnow = Array.from({ length: 42 }, () => ({
+      x: Math.random() * glassCanvas.width,
+      y: Math.random() * glassCanvas.height,
+      r: 3 + Math.random() * 8,
+      alpha: 0
+    }));
+
+    let weatherType = 'clear';
+    let nextWeatherAt = 16000;
+    let lastSkyUpdate = -1000;
+    function updateSkylight(now) {
+      if (now - lastSkyUpdate < 50 && lastSkyUpdate >= 0) return;
+      const dtSky = lastSkyUpdate < 0 ? 0.05 : Math.min(0.25, (now - lastSkyUpdate) * 0.001);
+      lastSkyUpdate = now;
+      const W = skyCanvas.width;
+      const H = skyCanvas.height;
+      // 300s (5 minutes) full celestial day-night cycle starting in deep starry night
+      const tSec = now * 0.001;
+      const cycle = (tSec / 300) % 1;
+      const dayFactor = THREE.MathUtils.clamp(Math.sin((cycle - 0.35) * Math.PI * 2) * 0.9 + 0.1, 0, 1);
+      const twilight = Math.max(0, 1 - Math.abs(dayFactor - 0.42) * 3.2);
+
+      // Random weather transitions every 18-30 seconds (rainbows only during daytime)
+      const isDaytime = dayFactor > 0.55;
+      if (now >= nextWeatherAt) {
+        const roll = Math.random();
+        if (isDaytime && weatherType === 'rain' && roll < 0.5) {
+          weatherType = 'rainbow';
+        } else if (roll < 0.32) {
+          weatherType = 'rain';
+        } else if (roll < 0.58) {
+          weatherType = 'snow';
+        } else if (isDaytime && roll < 0.78) {
+          weatherType = 'rainbow';
+        } else {
+          weatherType = 'clear';
+        }
+        nextWeatherAt = now + 18000 + Math.random() * 12000;
+      }
+      if (!isDaytime && weatherType === 'rainbow') {
+        weatherType = 'clear';
+      }
+
+      const lerpCh = (a, b, t) => Math.round(a + (b - a) * t);
+      const overcast = weatherType === 'rain' ? 0.65 : weatherType === 'snow' ? 0.8 : 1.0;
+      const topR = Math.round((lerpCh(5, 28, dayFactor) + twilight * 24) * overcast);
+      const topG = Math.round((lerpCh(8, 56, dayFactor) + twilight * 10) * overcast);
+      const topB = Math.round(lerpCh(22, 102, dayFactor) * overcast);
+      const botR = Math.round((lerpCh(12, 68, dayFactor) + twilight * 62) * overcast);
+      const botG = Math.round((lerpCh(20, 118, dayFactor) + twilight * 22) * overcast);
+      const botB = Math.round(lerpCh(46, 166, dayFactor) * overcast);
+
+      const bgGrad = skyCtx.createLinearGradient(0, 0, 0, H);
+      bgGrad.addColorStop(0, `rgb(${topR},${topG},${topB})`);
+      bgGrad.addColorStop(1, `rgb(${botR},${botG},${botB})`);
+      skyCtx.fillStyle = bgGrad;
+      skyCtx.fillRect(0, 0, W, H);
+
+      // Twinkling stars (dimmed by overcast or daylight)
+      const starAlpha = Math.max(0, 1 - dayFactor * 1.65) * (weatherType === 'rain' ? 0.25 : 1);
+      if (starAlpha > 0.02) {
+        for (let i = 0; i < skyStars.length; i++) {
+          const st = skyStars[i];
+          const tw = 0.55 + 0.45 * Math.sin(tSec * 2.1 + st.phase);
+          skyCtx.fillStyle = `rgba(255, 248, 225, ${(starAlpha * tw).toFixed(2)})`;
+          skyCtx.beginPath();
+          skyCtx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+          skyCtx.fill();
+        }
+      }
+
+      // Moon arc during night phase (cycle 0.0 .. 0.55)
+      if (cycle < 0.55) {
+        const mProg = cycle / 0.55;
+        const mx = 110 + mProg * (W - 220);
+        const my = H * 0.52 - Math.sin(mProg * Math.PI) * (H * 0.28);
+        const mGlow = skyCtx.createRadialGradient(mx, my, 12, mx, my, 110);
+        mGlow.addColorStop(0, 'rgba(255, 248, 214, 0.72)');
+        mGlow.addColorStop(0.35, 'rgba(214, 228, 255, 0.22)');
+        mGlow.addColorStop(1, 'rgba(214, 228, 255, 0)');
+        skyCtx.fillStyle = mGlow;
+        skyCtx.beginPath();
+        skyCtx.arc(mx, my, 110, 0, Math.PI * 2);
+        skyCtx.fill();
+
+        skyCtx.fillStyle = '#fef6dc';
+        skyCtx.beginPath();
+        skyCtx.arc(mx, my, 24, 0, Math.PI * 2);
+        skyCtx.fill();
+      }
+
+      // Sun arc during day phase (cycle 0.45 .. 1.0)
+      if (cycle >= 0.45) {
+        const sProg = (cycle - 0.45) / 0.55;
+        const sx = 110 + sProg * (W - 220);
+        const sy = H * 0.56 - Math.sin(sProg * Math.PI) * (H * 0.34);
+        const sGlow = skyCtx.createRadialGradient(sx, sy, 10, sx, sy, 150);
+        sGlow.addColorStop(0, 'rgba(255, 242, 195, 0.92)');
+        sGlow.addColorStop(0.3, 'rgba(251, 191, 36, 0.34)');
+        sGlow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+        skyCtx.fillStyle = sGlow;
+        skyCtx.beginPath();
+        skyCtx.arc(sx, sy, 150, 0, Math.PI * 2);
+        skyCtx.fill();
+
+        skyCtx.fillStyle = '#fff7d6';
+        skyCtx.beginPath();
+        skyCtx.arc(sx, sy, 28, 0, Math.PI * 2);
+        skyCtx.fill();
+      }
+
+      // Update 3D Rainbow Arch opacity smoothly (daytime only)
+      const rbTarget = weatherType === 'rainbow' && dayFactor > 0.48 ? 0.32 * Math.min(1, (dayFactor - 0.48) * 3.5) : 0;
+      for (let b = 0; b < rainbowMats.length; b++) {
+        rainbowMats[b].opacity += (rbTarget - rainbowMats[b].opacity) * Math.min(1, dtSky * 2.5);
+      }
+      rainbowGroup.visible = rainbowMats[0].opacity > 0.01;
+
+      // Update 3D Falling Rain & Snow particles in real perspective above the glass
+      const rainTargetOp = weatherType === 'rain' ? 0.55 : 0;
+      rainMat.opacity += (rainTargetOp - rainMat.opacity) * Math.min(1, dtSky * 3.0);
+      rainLines.visible = rainMat.opacity > 0.01;
+      if (rainLines.visible) {
+        for (let i = 0; i < rainCount; i++) {
+          const rv = rainVel[i];
+          rv.y -= rv.speed * dtSky;
+          rv.x += 0.35 * dtSky;
+          if (rv.y < ROOM_H + 0.03) {
+            rv.y = ROOM_H + 2.55;
+            rv.x = (Math.random() - 0.5) * (skyW - 0.6);
+            rv.z = (Math.random() - 0.5) * (skyD - 0.6);
+          }
+          const base = i * 6;
+          rainPos[base] = rv.x;
+          rainPos[base + 1] = rv.y;
+          rainPos[base + 2] = rv.z;
+          rainPos[base + 3] = rv.x - 0.04;
+          rainPos[base + 4] = rv.y + 0.24;
+          rainPos[base + 5] = rv.z - 0.02;
+        }
+        rainGeo.attributes.position.needsUpdate = true;
+      }
+
+      const snowTargetOp = weatherType === 'snow' ? 0.85 : 0;
+      snowMat.opacity += (snowTargetOp - snowMat.opacity) * Math.min(1, dtSky * 2.5);
+      snowPoints.visible = snowMat.opacity > 0.01;
+      if (snowPoints.visible) {
+        for (let i = 0; i < snowCount; i++) {
+          const sv = snowVel[i];
+          sv.y -= sv.speed * dtSky;
+          sv.x += Math.sin(tSec * 1.4 + sv.sway) * 0.28 * dtSky;
+          if (sv.y < ROOM_H + 0.03) {
+            sv.y = ROOM_H + 2.55;
+            sv.x = (Math.random() - 0.5) * (skyW - 0.6);
+            sv.z = (Math.random() - 0.5) * (skyD - 0.6);
+          }
+          const base = i * 3;
+          snowPos[base] = sv.x;
+          snowPos[base + 1] = sv.y;
+          snowPos[base + 2] = sv.z;
+        }
+        snowGeo.attributes.position.needsUpdate = true;
+      }
+
+      // Soft seamless blurred drifting clouds (radial puffs wrapped across seam so no straight line appears)
+      const cloudR = lerpCh(120, 245, dayFactor) + Math.round(twilight * 35);
+      const cloudG = lerpCh(135, 248, dayFactor);
+      const cloudB = lerpCh(175, 255, dayFactor);
+      const cloudAlpha = Math.min(0.42, (0.14 + dayFactor * 0.2) * (weatherType === 'rain' ? 1.3 : 1));
+      const drawCloudPuff = (px, py, rad) => {
+        const g = skyCtx.createRadialGradient(px, py, rad * 0.12, px, py, rad);
+        g.addColorStop(0, `rgba(${cloudR},${cloudG},${cloudB},${cloudAlpha.toFixed(2)})`);
+        g.addColorStop(0.55, `rgba(${cloudR},${cloudG},${cloudB},${(cloudAlpha * 0.45).toFixed(2)})`);
+        g.addColorStop(1, `rgba(${cloudR},${cloudG},${cloudB},0)`);
+        skyCtx.fillStyle = g;
+        skyCtx.beginPath();
+        skyCtx.arc(px, py, rad, 0, Math.PI * 2);
+        skyCtx.fill();
+      };
+      for (let i = 0; i < skyClouds.length; i++) {
+        const cl = skyClouds[i];
+        const baseX = (cl.x + tSec * cl.speed) % W;
+        const cy = cl.y;
+        const s = cl.scale;
+        [-W, 0, W].forEach((wrapOff) => {
+          const cx = baseX + wrapOff;
+          if (cx < -180 || cx > W + 180) return;
+          drawCloudPuff(cx, cy, 62 * s);
+          drawCloudPuff(cx + 38 * s, cy - 14 * s, 72 * s);
+          drawCloudPuff(cx + 78 * s, cy - 2 * s, 60 * s);
+          drawCloudPuff(cx + 38 * s, cy + 16 * s, 56 * s);
+        });
+      }
+
+      skyTex.needsUpdate = true;
+
+      // Update glass surface effects (wet raindrops/ripples during rain, frost/snowflakes during snow)
+      const gW = glassCanvas.width;
+      const gH = glassCanvas.height;
+      glassCtx.clearRect(0, 0, gW, gH);
+      glassCtx.fillStyle = 'rgba(165, 196, 222, 0.10)';
+      glassCtx.fillRect(0, 0, gW, gH);
+
+      if (weatherType === 'rain') {
+        for (let i = 0; i < glassDrops.length; i++) {
+          const d = glassDrops[i];
+          d.life += dtSky * (0.45 + (i % 3) * 0.18);
+          d.x = (d.x + d.dx * dtSky + gW) % gW;
+          d.y = (d.y + d.dy * dtSky) % gH;
+          if (d.life > 1) {
+            d.life = 0;
+            d.x = Math.random() * gW;
+            d.y = Math.random() * gH;
+          }
+          const alpha = Math.sin(d.life * Math.PI) * 0.52;
+          // Expanding raindrop ripple + glistening droplet core
+          glassCtx.strokeStyle = `rgba(210, 236, 255, ${(alpha * 0.75).toFixed(2)})`;
+          glassCtx.lineWidth = 1.4;
+          glassCtx.beginPath();
+          glassCtx.arc(d.x, d.y, d.r + d.life * 16, 0, Math.PI * 2);
+          glassCtx.stroke();
+
+          glassCtx.fillStyle = `rgba(235, 248, 255, ${alpha.toFixed(2)})`;
+          glassCtx.beginPath();
+          glassCtx.arc(d.x, d.y, 2.2, 0, Math.PI * 2);
+          glassCtx.fill();
+        }
+      }
+
+      // Snowflakes settling & slowly melting on the glass
+      let anySnowOnGlass = false;
+      for (let i = 0; i < glassSnow.length; i++) {
+        const sn = glassSnow[i];
+        if (weatherType === 'snow') {
+          if (sn.alpha <= 0.01 && Math.random() < 0.08) {
+            sn.x = Math.random() * gW;
+            sn.y = Math.random() * gH;
+          }
+          sn.alpha = Math.min(0.62, sn.alpha + dtSky * 0.22);
+        } else {
+          sn.alpha = Math.max(0, sn.alpha - dtSky * 0.14);
+        }
+        if (sn.alpha > 0.02) {
+          anySnowOnGlass = true;
+          const sg = glassCtx.createRadialGradient(sn.x, sn.y, 0, sn.x, sn.y, sn.r * 2.2);
+          sg.addColorStop(0, `rgba(248, 252, 255, ${sn.alpha.toFixed(2)})`);
+          sg.addColorStop(0.5, `rgba(230, 242, 255, ${(sn.alpha * 0.45).toFixed(2)})`);
+          sg.addColorStop(1, 'rgba(230, 242, 255, 0)');
+          glassCtx.fillStyle = sg;
+          glassCtx.beginPath();
+          glassCtx.arc(sn.x, sn.y, sn.r * 2.2, 0, Math.PI * 2);
+          glassCtx.fill();
+        }
+      }
+      if (weatherType === 'snow' && anySnowOnGlass) {
+        const frost = glassCtx.createRadialGradient(gW / 2, gH / 2, gH * 0.35, gW / 2, gH / 2, gW * 0.6);
+        frost.addColorStop(0, 'rgba(240, 248, 255, 0)');
+        frost.addColorStop(1, 'rgba(235, 246, 255, 0.22)');
+        glassCtx.fillStyle = frost;
+        glassCtx.fillRect(0, 0, gW, gH);
+      }
+
+      glassTex.needsUpdate = true;
+    }
+    updateSkylight(0);
+
+    // Skylight beams (under the glass skylight)
     for (let bx = -4; bx <= 4; bx += 2) {
       const beam = new THREE.Mesh(
         new THREE.BoxGeometry(0.14, 0.22, 6),
         new THREE.MeshStandardMaterial({ color: 0x1c1e26, roughness: 0.6 })
       );
-      beam.position.set(bx, ROOM_H - 0.12, 0);
+      beam.position.set(bx, ROOM_H - 0.11, 0);
       scene.add(beam);
     }
+
+    // Ceiling Museum Track Lighting Rails (aligned directly above artwork & pedestal spot positions)
+    const trackMat = new THREE.MeshStandardMaterial({ color: 0x1f2430, metalness: 0.65, roughness: 0.4 });
+    const fixtureMat = new THREE.MeshStandardMaterial({ color: 0x161922, metalness: 0.72, roughness: 0.32 });
+    const trackY = ROOM_H - 0.24;
+    const addTrackRail = (w, d, x, z) => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, d), trackMat);
+      rail.position.set(x, trackY, z);
+      scene.add(rail);
+      const count = Math.max(2, Math.round(Math.max(w, d) / 4.5));
+      for (let i = 0; i < count; i++) {
+        const frac = count === 1 ? 0.5 : i / (count - 1) - 0.5;
+        const hanger = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.24, 6), trackMat);
+        hanger.position.set(x + (w > d ? frac * (w - 1) : 0), ROOM_H - 0.12, z + (d > w ? frac * (d - 1) : 0));
+        scene.add(hanger);
+      }
+    };
+    addTrackRail(20.8, 0.09, 0, -(ROOM_D / 2 - 1.71)); // North rail
+    addTrackRail(20.8, 0.09, 0, ROOM_D / 2 - 1.71);    // South rail
+    addTrackRail(0.09, 26.8, ROOM_W / 2 - 1.71, 0);    // East rail
+    addTrackRail(0.09, 26.8, -(ROOM_W / 2 - 1.71), 0); // West rail
+    addTrackRail(2.8, 0.09, 0, 1.4);                   // Center sculpture hero rail
+
+    function createTrackSpotlight(spotPos, targetPos, alwaysLit) {
+      const mount = new THREE.Group();
+      mount.position.set(spotPos.x, trackY, spotPos.z);
+
+      // Track adapter & vertical stem from rail down to lamp head
+      const adapter = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.06, 0.11), trackMat);
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.22, 8), trackMat);
+      stem.position.y = -0.11;
+      mount.add(adapter, stem);
+
+      // Projector lamp head aimed directly at targetPos
+      const headPivot = new THREE.Group();
+      headPivot.position.set(0, -0.22, 0);
+      const can = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.105, 0.28, 14), fixtureMat);
+      can.rotation.x = Math.PI / 2;
+      const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.086, 0.014, 8, 14), trackMat);
+      bezel.position.z = 0.14;
+      const lensMat = new THREE.MeshBasicMaterial({
+        color: alwaysLit ? 0xfff3d1 : 0x3b352a
+      });
+      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.078, 14), lensMat);
+      lens.position.z = 0.142;
+      headPivot.add(can, bezel, lens);
+      mount.add(headPivot);
+
+      scene.add(mount);
+      headPivot.lookAt(targetPos);
+      return lensMat;
+    }
+
+    // Physical ceiling projector lamp for the central pedestal/AART sculpture
+    createTrackSpotlight(new THREE.Vector3(0, 6.32, 1.4), new THREE.Vector3(0, 1.6, 0), true);
 
     // Central Pedestal & FJU Applied Arts (AART) 3D Relief Sculpture
     const pedestal = new THREE.Mesh(
@@ -880,32 +1363,107 @@
     addBench(-3.8, 0, Math.PI / 2);
     addBench(3.8, 0, Math.PI / 2);
 
-    // Wall Zone Banners
+    // Wall Zone Banners (3D relief plaque + multi-layer embossed luminous typography)
     function addWallSign(text, subtext, x, y, z, ry) {
-      const c = document.createElement('canvas');
-      c.width = 768;
-      c.height = 140;
-      const ctx = c.getContext('2d');
-      ctx.fillStyle = '#181920';
-      ctx.fillRect(0, 0, c.width, c.height);
-      ctx.fillStyle = '#d4a359';
-      ctx.fillRect(0, 128, 120, 6);
-      ctx.fillStyle = '#f3efe6';
-      ctx.font = '600 44px "Noto Serif TC", serif';
-      ctx.fillText(text, 0, 66);
-      ctx.fillStyle = '#a8a29e';
-      ctx.font = '24px "Cormorant Garamond", serif';
-      ctx.fillText(subtext, 0, 108);
+      const signGroup = new THREE.Group();
+      signGroup.position.set(x, y, z);
+      signGroup.rotation.y = ry;
 
-      const tex = new THREE.CanvasTexture(c);
-      tex.encoding = THREE.sRGBEncoding;
-      const sign = new THREE.Mesh(
-        new THREE.PlaneGeometry(3.8, 0.7),
-        new THREE.MeshBasicMaterial({ map: tex })
+      // Subtle bronze rim + raised dark slate plaque
+      const rim = new THREE.Mesh(
+        new THREE.BoxGeometry(4.56, 0.98, 0.024),
+        new THREE.MeshStandardMaterial({ color: 0x7c5a2b, roughness: 0.35, metalness: 0.6 })
       );
-      sign.position.set(x, y, z);
-      sign.rotation.y = ry;
-      scene.add(sign);
+      rim.position.z = 0.012;
+      const plaque = new THREE.Mesh(
+        new THREE.BoxGeometry(4.48, 0.9, 0.042),
+        new THREE.MeshStandardMaterial({ color: 0x13151d, roughness: 0.65, metalness: 0.12 })
+      );
+      plaque.position.z = 0.021;
+      signGroup.add(rim, plaque);
+
+      // Build face texture (embossed luminous front) & extrusion shadow texture
+      const makeTextTex = (isDepthLayer) => {
+        const c = document.createElement('canvas');
+        c.width = 1024;
+        c.height = 220;
+        const ctx = c.getContext('2d');
+        ctx.clearRect(0, 0, c.width, c.height);
+
+        if (!isDepthLayer) {
+          const halo = ctx.createRadialGradient(512, 105, 30, 512, 105, 440);
+          halo.addColorStop(0, 'rgba(212, 163, 89, 0.24)');
+          halo.addColorStop(0.55, 'rgba(212, 163, 89, 0.06)');
+          halo.addColorStop(1, 'rgba(19, 20, 26, 0)');
+          ctx.fillStyle = halo;
+          ctx.fillRect(0, 0, c.width, c.height);
+        }
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '700 72px "Noto Serif TC", serif';
+
+        if (isDepthLayer) {
+          ctx.fillStyle = '#4a3518';
+          ctx.fillText(text, 512, 82);
+        } else {
+          // Relief drop shadow + upper bevel highlight + luminous gold-ivory face
+          ctx.fillStyle = 'rgba(18, 12, 6, 0.85)';
+          ctx.fillText(text, 515, 86);
+          ctx.fillStyle = 'rgba(255, 250, 232, 0.9)';
+          ctx.fillText(text, 510.5, 80.5);
+
+          ctx.shadowColor = 'rgba(226, 184, 116, 0.92)';
+          ctx.shadowBlur = 24;
+          ctx.fillStyle = '#fff9eb';
+          ctx.fillText(text, 512, 82);
+          ctx.shadowBlur = 8;
+          ctx.fillText(text, 512, 82);
+
+          // Centered glowing accent rule
+          ctx.shadowColor = 'rgba(226, 184, 116, 0.85)';
+          ctx.shadowBlur = 12;
+          const lineGrad = ctx.createLinearGradient(312, 0, 712, 0);
+          lineGrad.addColorStop(0, 'rgba(212, 163, 89, 0)');
+          lineGrad.addColorStop(0.5, 'rgba(226, 184, 116, 0.95)');
+          lineGrad.addColorStop(1, 'rgba(212, 163, 89, 0)');
+          ctx.fillStyle = lineGrad;
+          ctx.fillRect(312, 134, 400, 3);
+
+          // Subtitle with soft golden shimmer
+          ctx.font = '600 28px "Cormorant Garamond", serif';
+          ctx.shadowColor = 'rgba(212, 163, 89, 0.7)';
+          ctx.shadowBlur = 14;
+          ctx.fillStyle = '#e8c486';
+          ctx.fillText(subtext, 512, 174);
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      };
+
+      const depthTex = makeTextTex(true);
+      const frontTex = makeTextTex(false);
+
+      // Stacked 3D relief depth slices protruding out from the plaque
+      [0.052, 0.06, 0.068].forEach((zOff) => {
+        const slice = new THREE.Mesh(
+          new THREE.PlaneGeometry(4.5, 0.96),
+          new THREE.MeshBasicMaterial({ map: depthTex, transparent: true, depthWrite: false })
+        );
+        slice.position.set(0.008, -0.008, zOff);
+        signGroup.add(slice);
+      });
+
+      const frontSign = new THREE.Mesh(
+        new THREE.PlaneGeometry(4.5, 0.96),
+        new THREE.MeshBasicMaterial({ map: frontTex, transparent: true, depthWrite: false })
+      );
+      frontSign.position.z = 0.078;
+      signGroup.add(frontSign);
+
+      scene.add(signGroup);
     }
 
     addWallSign('原子筆畫展區', 'BALLPOINT PEN · NORTH WALL', 0, 4.65, -ROOM_D / 2 + 0.04, 0);
@@ -1073,25 +1631,88 @@
         return { pos: new THREE.Vector3(-ROOM_W / 2 + 0.06, 2.35, z), ry: Math.PI / 2 };
       }, placements);
 
-      const frameMat = new THREE.MeshStandardMaterial({ color: 0x3a312a, roughness: 0.45 });
-      const matboardMat = new THREE.MeshStandardMaterial({ color: 0xfaf8f2, roughness: 0.85 });
+      const frameMat = new THREE.MeshStandardMaterial({ color: 0x2b241f, roughness: 0.38, metalness: 0.12 });
+      const trimMat = new THREE.MeshStandardMaterial({ color: 0xb88b4a, roughness: 0.35, metalness: 0.55 });
+      const matboardMat = new THREE.MeshStandardMaterial({ color: 0xf4efe4, roughness: 0.85 });
+
+      function createHollowFrameGeo(outerW, outerH, innerW, innerH, depth, bevel) {
+        const s = new THREE.Shape();
+        s.moveTo(-outerW / 2, -outerH / 2);
+        s.lineTo(outerW / 2, -outerH / 2);
+        s.lineTo(outerW / 2, outerH / 2);
+        s.lineTo(-outerW / 2, outerH / 2);
+        s.closePath();
+        const h = new THREE.Path();
+        h.moveTo(-innerW / 2, -innerH / 2);
+        h.lineTo(-innerW / 2, innerH / 2);
+        h.lineTo(innerW / 2, innerH / 2);
+        h.lineTo(innerW / 2, -innerH / 2);
+        h.closePath();
+        s.holes.push(h);
+        return new THREE.ExtrudeGeometry(s, {
+          depth,
+          bevelEnabled: bevel > 0,
+          bevelThickness: bevel,
+          bevelSize: bevel,
+          bevelSegments: 2
+        });
+      }
+
+      function createRecessedFrameRig(group, artW, artH, userData, clickableList) {
+        const outerFrame = new THREE.Mesh(
+          createHollowFrameGeo(artW + 0.38, artH + 0.38, artW + 0.22, artH + 0.22, 0.085, 0.012),
+          frameMat
+        );
+        outerFrame.position.z = 0.005;
+        outerFrame.castShadow = false;
+        outerFrame.userData = userData;
+
+        const innerTrim = new THREE.Mesh(
+          createHollowFrameGeo(artW + 0.24, artH + 0.24, artW + 0.19, artH + 0.19, 0.052, 0.004),
+          trimMat
+        );
+        innerTrim.position.z = 0.012;
+        innerTrim.userData = userData;
+
+        const matboard = new THREE.Mesh(
+          createHollowFrameGeo(artW + 0.22, artH + 0.22, artW - 0.01, artH - 0.01, 0.026, 0.004),
+          matboardMat
+        );
+        matboard.position.z = 0.018;
+        matboard.userData = userData;
+
+        const backboard = new THREE.Mesh(
+          new THREE.BoxGeometry(artW + 0.22, artH + 0.22, 0.014),
+          frameMat
+        );
+        backboard.position.z = 0.007;
+        backboard.userData = userData;
+
+        group.add(backboard, matboard, innerTrim, outerFrame);
+        if (clickableList) {
+          clickableList.push(outerFrame, innerTrim, matboard);
+        }
+
+        return (newW, newH) => {
+          outerFrame.geometry.dispose();
+          outerFrame.geometry = createHollowFrameGeo(newW + 0.38, newH + 0.38, newW + 0.22, newH + 0.22, 0.085, 0.012);
+          innerTrim.geometry.dispose();
+          innerTrim.geometry = createHollowFrameGeo(newW + 0.24, newH + 0.24, newW + 0.19, newH + 0.19, 0.052, 0.004);
+          matboard.geometry.dispose();
+          matboard.geometry = createHollowFrameGeo(newW + 0.22, newH + 0.22, newW - 0.01, newH - 0.01, 0.026, 0.004);
+          backboard.geometry.dispose();
+          backboard.geometry = new THREE.BoxGeometry(newW + 0.22, newH + 0.22, 0.014);
+        };
+      }
 
       placements.forEach(({ work, artist, pos, ry }) => {
         const group = new THREE.Group();
         group.position.copy(pos);
         group.rotation.y = ry;
 
-        const frameW = 1.72;
-        const frameH = 2.12;
-
-        const outerFrame = new THREE.Mesh(new THREE.BoxGeometry(frameW, frameH, 0.07), frameMat);
-        outerFrame.castShadow = true;
-        outerFrame.userData = { workId: work.id };
-        group.add(outerFrame);
-
-        const matboard = new THREE.Mesh(new THREE.BoxGeometry(frameW - 0.14, frameH - 0.14, 0.08), matboardMat);
-        matboard.userData = { workId: work.id };
-        group.add(matboard);
+        const initW = 1.32;
+        const initH = 1.65;
+        const resizeFrame = createRecessedFrameRig(group, initW, initH, { workId: work.id }, clickableMeshes);
 
         const artMat = new THREE.MeshStandardMaterial({
           color: 0xffffff,
@@ -1100,19 +1721,10 @@
           emissive: new THREE.Color(0xffffff),
           emissiveIntensity: 0.16
         });
-        const artPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.32, 1.65), artMat);
-        artPlane.position.z = 0.048;
+        const artPlane = new THREE.Mesh(new THREE.PlaneGeometry(initW, initH), artMat);
+        artPlane.position.z = 0.016;
         artPlane.userData = { workId: work.id };
         group.add(artPlane);
-
-        // Overhead museum track spotlight fixture aimed at the artwork
-        const fixture = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.06, 0.08, 0.22, 12),
-          new THREE.MeshStandardMaterial({ color: 0x111216, metalness: 0.7, roughness: 0.35 })
-        );
-        fixture.position.set(0, 2.85, 1.25);
-        fixture.rotation.x = Math.PI / 5;
-        group.add(fixture);
 
         // Museum wall placard centered below frame with artwork title & artist name
         const placardTex = createPlacardTexture(work, artist);
@@ -1126,7 +1738,7 @@
             emissiveIntensity: 0.14
           })
         );
-        placard.position.set(0, -frameH / 2 - 0.28, 0.01);
+        placard.position.set(0, -(initH + 0.38) / 2 - 0.28, 0.01);
         placard.userData = { workId: work.id };
         group.add(placard);
 
@@ -1144,30 +1756,29 @@
             const artH = aspect >= 1 ? maxSide / aspect : maxSide;
             artPlane.geometry.dispose();
             artPlane.geometry = new THREE.PlaneGeometry(artW, artH);
-            matboard.geometry.dispose();
-            matboard.geometry = new THREE.BoxGeometry(artW + 0.22, artH + 0.22, 0.08);
-            outerFrame.geometry.dispose();
-            outerFrame.geometry = new THREE.BoxGeometry(artW + 0.34, artH + 0.34, 0.07);
-            placard.position.set(0, -(artH + 0.34) / 2 - 0.26, 0.01);
+            resizeFrame(artW, artH);
+            placard.position.set(0, -(artH + 0.38) / 2 - 0.26, 0.01);
           }
         });
 
-        // Compute ideal viewing position 2.75m in front of artwork & overhead spotlight position
+        // Compute ideal viewing position 2.75m in front of artwork & ceiling track spotlight position
         const normal = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry);
         const viewPos = pos.clone().addScaledVector(normal, 2.75);
         viewPos.y = 1.72;
         const spotPos = pos.clone().addScaledVector(normal, 1.65);
-        spotPos.y = 5.45;
+        spotPos.y = 6.28;
+        const spotLensMat = createTrackSpotlight(spotPos, pos, false);
         // Camera forward is (-sin(yaw), 0, -cos(yaw)), so to face -normal we need yaw = atan2(normal.x, normal.z)
         const viewYaw = Math.atan2(normal.x, normal.z);
 
-        clickableMeshes.push(artPlane, matboard, outerFrame, placard);
+        clickableMeshes.push(artPlane, placard);
         artworkNodes.push({
           workId: work.id,
           mediumKey: work.mediumKey,
           group,
           artPos: pos.clone(),
           spotPos,
+          spotLensMat,
           viewPos,
           viewYaw
         });
@@ -1187,15 +1798,8 @@
         group.position.copy(pos);
         group.rotation.y = ry;
 
-        const frameSize = 1.48;
-        const outerFrame = new THREE.Mesh(new THREE.BoxGeometry(frameSize, frameSize, 0.07), frameMat);
-        outerFrame.castShadow = true;
-        outerFrame.userData = { artistId: artist.id };
-        group.add(outerFrame);
-
-        const matboard = new THREE.Mesh(new THREE.BoxGeometry(frameSize - 0.14, frameSize - 0.14, 0.08), matboardMat);
-        matboard.userData = { artistId: artist.id };
-        group.add(matboard);
+        const avatarSize = 1.14;
+        createRecessedFrameRig(group, avatarSize, avatarSize, { artistId: artist.id }, clickableMeshes);
 
         const avatarMat = new THREE.MeshStandardMaterial({
           color: 0xffffff,
@@ -1204,8 +1808,8 @@
           emissive: new THREE.Color(0xffffff),
           emissiveIntensity: 0.16
         });
-        const avatarPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.14, 1.14), avatarMat);
-        avatarPlane.position.z = 0.048;
+        const avatarPlane = new THREE.Mesh(new THREE.PlaneGeometry(avatarSize, avatarSize), avatarMat);
+        avatarPlane.position.z = 0.016;
         avatarPlane.userData = { artistId: artist.id };
         group.add(avatarPlane);
 
@@ -1216,15 +1820,6 @@
             avatarMat.needsUpdate = true;
           });
         }
-
-        // Overhead track spotlight fixture
-        const fixture = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.06, 0.08, 0.22, 12),
-          new THREE.MeshStandardMaterial({ color: 0x111216, metalness: 0.7, roughness: 0.35 })
-        );
-        fixture.position.set(0, 2.75, 1.25);
-        fixture.rotation.x = Math.PI / 5;
-        group.add(fixture);
 
         // Nameplate below avatar
         const nameTex = createArtistPlacardTexture(artist);
@@ -1238,22 +1833,24 @@
             emissiveIntensity: 0.16
           })
         );
-        nameplate.position.set(0, -frameSize / 2 - 0.28, 0.01);
+        nameplate.position.set(0, -(avatarSize + 0.38) / 2 - 0.28, 0.01);
         nameplate.userData = { artistId: artist.id };
         group.add(nameplate);
 
         const viewPos = pos.clone().addScaledVector(normal, 2.75);
         viewPos.y = 1.72;
         const spotPos = pos.clone().addScaledVector(normal, 1.65);
-        spotPos.y = 5.45;
+        spotPos.y = 6.28;
+        const spotLensMat = createTrackSpotlight(spotPos, pos, false);
         const viewYaw = Math.atan2(normal.x, normal.z);
 
-        clickableMeshes.push(avatarPlane, matboard, outerFrame, nameplate);
+        clickableMeshes.push(avatarPlane, nameplate);
         artistNodes.push({
           artistId: artist.id,
           group,
           artPos: pos.clone(),
           spotPos,
+          spotLensMat,
           viewPos,
           viewYaw
         });
@@ -1372,6 +1969,7 @@
 
     // Web Audio API synthesizer (eagle screech, ocean tide swells, cat meows, dog barks)
     let audioCtx = null;
+    let isGalleryMuted = false;
     let noiseBuffer = null;
     let lastBirdSound = 0;
     let lastCatSound = 0;
@@ -1380,6 +1978,7 @@
     let lastOceanSound = 0;
 
     function ensureAudio() {
+      if (isGalleryMuted) return null;
       if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
         const Ctx = window.AudioContext || window.webkitAudioContext;
         audioCtx = new Ctx();
@@ -1508,7 +2107,7 @@
           });
       }
       const trigger = (c) => {
-        if (!entry.buffer || !c || c.state !== 'running') return false;
+        if (isGalleryMuted || !entry.buffer || !c || c.state !== 'running') return false;
         const src = c.createBufferSource();
         src.buffer = entry.buffer;
         const g = c.createGain();
@@ -1529,6 +2128,33 @@
 
     function playBigDogBark() {
       playCachedWav('assets/big-dog-bark.wav', 0.11);
+    }
+
+    function playLeviathanChomp() {
+      const ctx = ensureAudio();
+      if (!ctx || ctx.state !== 'running') return;
+      const t = ctx.currentTime;
+
+      const osc = ctx.createOscillator();
+      const lpf = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(140, t);
+      osc.frequency.exponentialRampToValueAtTime(42, t + 0.22);
+
+      lpf.type = 'lowpass';
+      lpf.frequency.setValueAtTime(360, t);
+      lpf.frequency.exponentialRampToValueAtTime(110, t + 0.22);
+
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.06, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+
+      osc.connect(lpf);
+      lpf.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.26);
     }
 
     function playElephantTrumpet() {
@@ -1928,6 +2554,8 @@
       }
 
       g.userData.segments = segments;
+      g.userData.upperJaw = upperJaw;
+      g.userData.lowerJaw = lowerJaw;
       return g;
     }
 
@@ -2340,17 +2968,33 @@
       head.castShadow = true;
       g.add(head);
 
-      // Detailed eyes (Mike gets ONE giant central eye!)
+      // Detailed eyes (Mike gets ONE giant central eye & spherical body!)
       if (style === 'mike') {
-        torso.scale.set(1.25, 0.85, 1.15);
+        torso.geometry.dispose();
+        torso.geometry = new THREE.SphereGeometry(0.32, 18, 16);
+        torso.scale.set(0.96, 1.05, 0.92);
+        torso.position.y = 0.68;
         head.visible = false;
-        const eyeW = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 14), whiteMat);
-        eyeW.position.set(0, 0.78, 0.2);
-        const iris = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 12), new THREE.MeshStandardMaterial({ color: 0x059669 }));
-        iris.position.set(0, 0.78, 0.3);
+        armL.position.set(-0.32, 0.66, 0);
+        armR.position.set(0.32, 0.66, 0);
+
+        const eyeW = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 14), whiteMat);
+        eyeW.position.set(0, 0.76, 0.22);
+        const iris = new THREE.Mesh(new THREE.SphereGeometry(0.082, 12, 12), new THREE.MeshStandardMaterial({ color: 0x059669 }));
+        iris.position.set(0, 0.76, 0.32);
         const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 10), darkMat);
-        pupil.position.set(0, 0.78, 0.34);
-        g.add(eyeW, iris, pupil);
+        pupil.position.set(0, 0.76, 0.36);
+        const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.016, 6, 12, Math.PI), darkMat);
+        mouth.rotation.z = Math.PI;
+        mouth.position.set(0, 0.56, 0.28);
+        const hornMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45 });
+        [-0.14, 0.14].forEach((hx) => {
+          const horn = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.1, 8), hornMat);
+          horn.position.set(hx, 0.99, 0.02);
+          horn.rotation.z = -hx * 1.4;
+          g.add(horn);
+        });
+        g.add(eyeW, iris, pupil, mouth);
       } else {
         [-0.085, 0.085].forEach((ex) => {
           const eyeW = new THREE.Mesh(new THREE.SphereGeometry(style === 'envy' ? 0.068 : 0.045, 10, 10), whiteMat);
@@ -3319,6 +3963,7 @@
       } else if (spec.kind === 'leviathan') {
         const group = buildLeviathanMesh();
         const phase = Math.random() * Math.PI * 2;
+        group.position.set(Math.cos(phase) * 7.2, 2.8, Math.sin(phase * 1.1) * 9.5);
         scene.add(group);
         roamCompanions.push({
           workId,
@@ -3328,7 +3973,12 @@
           speed: 0.34,
           baseY: 2.8,
           rx: 7.2,
-          rz: 9.5
+          rz: 9.5,
+          eatCooldown: 2.5,
+          chompTimer: 0,
+          huntState: 'cruise',
+          huntTimer: 0,
+          preyTarget: null
         });
         lastOceanSound = performance.now();
         playOceanWave();
@@ -3506,6 +4156,29 @@
       drawer.classList.add('hidden');
     });
 
+    const mute3dBtn = document.getElementById('mute-3d-btn');
+    if (mute3dBtn) {
+      mute3dBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        isGalleryMuted = !isGalleryMuted;
+        if (isGalleryMuted) {
+          if (audioCtx && audioCtx.state === 'running') {
+            audioCtx.suspend().catch(() => {});
+          }
+          mute3dBtn.textContent = '🔇';
+          mute3dBtn.setAttribute('aria-pressed', 'true');
+          mute3dBtn.classList.add('is-muted');
+        } else {
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
+          }
+          mute3dBtn.textContent = '🔊';
+          mute3dBtn.setAttribute('aria-pressed', 'false');
+          mute3dBtn.classList.remove('is-muted');
+        }
+      });
+    }
+
     document.getElementById('fullscreen-3d-btn').addEventListener('click', () => {
       stageWrap.classList.toggle('is-fullscreen');
       resizeRenderer();
@@ -3544,6 +4217,7 @@
       // Gentle floating above the pedestal without rotating
       sculpture.position.y = 1.88 + Math.sin(now * 0.0022) * 0.12;
       sculpture.scale.set(1, 1, 1);
+      updateSkylight(now);
 
       // Manual movement
       const moveF = (keys.has('KeyW') || keys.has('ArrowUp') || dpadState.forward ? 1 : 0)
@@ -3591,6 +4265,11 @@
       // Focus the 6 SpotLights on the nearest artworks or artist portraits (prioritizing current tour/focused artwork)
       const spotCandidates = artworkNodes.concat(artistNodes);
       if (spotCandidates.length > 0) {
+        for (let i = 0; i < spotCandidates.length; i++) {
+          if (spotCandidates[i].spotLensMat) {
+            spotCandidates[i].spotLensMat.color.setHex(0x3b352a);
+          }
+        }
         const ranked = spotCandidates
           .map((n, i) => ({
             node: n,
@@ -3605,6 +4284,9 @@
             sp.position.copy(item.node.spotPos);
             sp.target.position.copy(item.node.artPos);
             sp.intensity = i === 0 ? 3.1 : 2.3;
+            if (item.node.spotLensMat) {
+              item.node.spotLensMat.color.setHex(i === 0 ? 0xfff7dc : 0xd8c398);
+            }
           } else {
             sp.visible = false;
           }
@@ -3627,14 +4309,157 @@
           c.group.userData.leftWing.rotation.z = flap;
           c.group.userData.rightWing.rotation.z = -flap;
         } else if (c.kind === 'leviathan') {
-          const t = now * 0.001 * c.speed + c.phase;
-          const nx = Math.cos(t) * c.rx;
-          const nz = Math.sin(t * 1.1) * c.rz;
-          const ny = c.baseY + Math.sin(t * 1.8) * 0.45;
-          const dx = -Math.sin(t) * c.rx * c.speed;
-          const dz = Math.cos(t * 1.1) * c.rz * 1.1 * c.speed;
-          c.group.position.set(nx, ny, nz);
-          c.group.rotation.y = Math.atan2(dx, dz);
+          if (c.eatCooldown > 0) c.eatCooldown = Math.max(0, c.eatCooldown - dt);
+          if (c.chompTimer > 0) c.chompTimer = Math.max(0, c.chompTimer - dt);
+          if (c.huntTimer > 0) c.huntTimer = Math.max(0, c.huntTimer - dt);
+
+          // Validate current prey is still in the gallery
+          if (c.preyTarget && roamCompanions.indexOf(c.preyTarget) === -1) {
+            c.preyTarget = null;
+            c.huntState = 'cruise';
+          }
+
+          if (c.huntState === 'cruise') {
+            if (c.eatCooldown <= 0) {
+              const mermaid = roamCompanions.find((rc) => rc.kind === 'fish' && rc.isMermaid);
+              let chosenPrey = null;
+              let bestScore = -Infinity;
+              for (let fi = 0; fi < roamCompanions.length; fi++) {
+                const cand = roamCompanions[fi];
+                if (cand.kind !== 'fish' || cand.isMermaid) continue;
+                const dHunter = c.group.position.distanceTo(cand.group.position);
+                // If mermaid is present, prefer rear/trailing fish furthest from mermaid
+                const score = mermaid
+                  ? cand.group.position.distanceTo(mermaid.group.position) * 1.4 - dHunter * 0.25
+                  : -dHunter;
+                if (score > bestScore) {
+                  bestScore = score;
+                  chosenPrey = cand;
+                }
+              }
+              if (chosenPrey) {
+                c.preyTarget = chosenPrey;
+                c.huntState = 'observe';
+                c.huntTimer = 2.6 + Math.random() * 1.4;
+              }
+            }
+          }
+
+          if (c.huntState === 'observe' && c.preyTarget) {
+            const preyPos = c.preyTarget.group.position;
+            const toPrey = preyPos.clone().sub(c.group.position);
+            const dist = toPrey.length();
+            // Circle/stalk at ~3.8m distance while facing the fish
+            if (dist > 4.2) {
+              const step = Math.min(dist - 3.6, 1.5 * dt);
+              c.group.position.addScaledVector(toPrey.clone().normalize(), step);
+            } else if (dist < 3.0 && dist > 0.001) {
+              c.group.position.addScaledVector(toPrey.clone().normalize(), -0.8 * dt);
+            }
+            c.group.position.y = THREE.MathUtils.lerp(c.group.position.y, preyPos.y + 0.35, Math.min(1, dt * 1.8));
+            const targetYaw = Math.atan2(toPrey.x, toPrey.z);
+            c.group.rotation.y += shortestAngleDiff(c.group.rotation.y, targetYaw) * Math.min(1, dt * 4);
+            if (c.huntTimer <= 0) {
+              c.huntState = 'chase';
+              c.huntTimer = 3.5 + Math.random() * 1.4;
+            }
+          } else if (c.huntState === 'chase' && c.preyTarget) {
+            const prey = c.preyTarget;
+            const toPrey = prey.group.position.clone().sub(c.group.position);
+            const dist = toPrey.length();
+
+            // Prey senses danger and tries to dart away!
+            if (dist < 3.4 && prey.scatterTimer <= 0.2) {
+              const fleeDir = toPrey.clone().multiplyScalar(-1);
+              fleeDir.x += (Math.random() - 0.5) * 1.4;
+              fleeDir.z += (Math.random() - 0.5) * 1.4;
+              fleeDir.y = (Math.random() - 0.5) * 0.4;
+              prey.scatterDir.copy(fleeDir.normalize());
+              prey.scatterTimer = 1.6;
+            }
+
+            if (dist < 1.15) {
+              const mermaid = roamCompanions.find((rc) => rc.kind === 'fish' && rc.isMermaid);
+              let shieldedByMermaid = false;
+              if (mermaid) {
+                const toMermaid = mermaid.group.position.clone().sub(c.group.position);
+                const mDist = toMermaid.length();
+                const preyToMermaid = prey.group.position.distanceTo(mermaid.group.position);
+                const inBetween =
+                  mDist > 0.001 &&
+                  dist > 0.001 &&
+                  mDist < dist + 0.3 &&
+                  toMermaid.clone().normalize().dot(toPrey.clone().normalize()) > 0.45;
+                if (mDist < 1.85 && (preyToMermaid < 1.75 || inBetween)) {
+                  shieldedByMermaid = true;
+                }
+              }
+
+              c.chompTimer = 0.45;
+              playLeviathanChomp();
+              if (shieldedByMermaid) {
+                // Mermaid blocks the leviathan in front, protecting the fish!
+                const bounceDir = c.group.position.clone().sub(mermaid.group.position);
+                bounceDir.y = 0;
+                if (bounceDir.lengthSq() > 0.001) {
+                  c.group.position.addScaledVector(bounceDir.normalize(), 0.75);
+                }
+                c.eatCooldown = 2.6;
+              } else if (Math.random() < 0.48) {
+                // Fish narrowly escapes the bite!
+                const dodgeDir = new THREE.Vector3(-toPrey.z, 0.25, toPrey.x).normalize();
+                if (Math.random() < 0.5) dodgeDir.multiplyScalar(-1);
+                prey.scatterDir.copy(dodgeDir);
+                prey.scatterTimer = 2.4;
+                c.eatCooldown = 3.0;
+              } else {
+                // Successful catch (rear/unprotected fish)!
+                scene.remove(prey.group);
+                const preyIdx = roamCompanions.indexOf(prey);
+                if (preyIdx !== -1) {
+                  roamCompanions.splice(preyIdx, 1);
+                  if (preyIdx <= i) i -= 1;
+                }
+                c.eatCooldown = 5.5;
+              }
+              c.preyTarget = null;
+              c.huntState = 'cruise';
+            } else if (c.huntTimer <= 0) {
+              // Fish outran the leviathan
+              c.preyTarget = null;
+              c.huntState = 'cruise';
+              c.eatCooldown = 3.2;
+            } else if (dist > 0.001) {
+              const step = Math.min(dist, 3.6 * dt);
+              c.group.position.addScaledVector(toPrey.divideScalar(dist), step);
+              const targetYaw = Math.atan2(toPrey.x, toPrey.z);
+              c.group.rotation.y += shortestAngleDiff(c.group.rotation.y, targetYaw) * Math.min(1, dt * 6);
+            }
+          } else {
+            const t = now * 0.001 * c.speed + c.phase;
+            const cruisePos = new THREE.Vector3(
+              Math.cos(t) * c.rx,
+              c.baseY + Math.sin(t * 1.8) * 0.45,
+              Math.sin(t * 1.1) * c.rz
+            );
+            const toCruise = cruisePos.sub(c.group.position);
+            const dist = toCruise.length();
+            if (dist > 0.001) {
+              const step = Math.min(dist, 2.6 * dt);
+              c.group.position.addScaledVector(toCruise.divideScalar(dist), step);
+            }
+            const dx = -Math.sin(t) * c.rx * c.speed;
+            const dz = Math.cos(t * 1.1) * c.rz * 1.1 * c.speed;
+            const targetYaw = Math.atan2(dx, dz);
+            c.group.rotation.y += shortestAngleDiff(c.group.rotation.y, targetYaw) * Math.min(1, dt * 5);
+          }
+
+          if (c.group.userData.upperJaw && c.group.userData.lowerJaw) {
+            const snap = c.chompTimer > 0 ? Math.sin((c.chompTimer / 0.45) * Math.PI) : 0;
+            c.group.userData.upperJaw.rotation.x = -0.35 + snap * 0.32;
+            c.group.userData.lowerJaw.rotation.x = 0.38 - snap * 0.34;
+          }
+
           const segs = c.group.userData.segments || [];
           segs.forEach((seg, idx) => {
             seg.position.x = Math.sin(now * 0.006 - idx * 0.7 + c.phase) * 0.16;
@@ -3710,8 +4535,26 @@
 
           let targetPos = freePos;
           let moveSpeed = 2.4;
+          let guardYaw = null;
 
-          if (c.scatterTimer > 0) {
+          // If mermaid is present while a leviathan hunts, she guards in front of the school
+          const activeHunter = c.isMermaid
+            ? roamCompanions.find(
+                (rc) => rc.kind === 'leviathan' && (rc.huntState === 'observe' || rc.huntState === 'chase')
+              )
+            : null;
+          const smallFish = fishList.filter((rc) => !rc.isMermaid);
+
+          if (c.isMermaid && activeHunter && smallFish.length > 0 && c.scatterTimer <= 0) {
+            const frontFish = smallFish[0];
+            const toHunter = activeHunter.group.position.clone().sub(frontFish.group.position);
+            if (toHunter.lengthSq() > 0.001) {
+              toHunter.normalize();
+              targetPos = frontFish.group.position.clone().addScaledVector(toHunter, 1.25);
+              moveSpeed = 3.4;
+              guardYaw = Math.atan2(toHunter.x, toHunter.z);
+            }
+          } else if (c.scatterTimer > 0) {
             c.scatterTimer = Math.max(0, c.scatterTimer - dt);
             targetPos = c.group.position.clone().addScaledVector(c.scatterDir, 2.2);
             moveSpeed = 3.4;
@@ -3766,11 +4609,13 @@
           }
 
           const desiredYaw =
-            c.scatterTimer > 0
-              ? Math.atan2(c.scatterDir.x, c.scatterDir.z)
-              : isSchoolActive && c.schoolDelay <= 0 && c !== leader
-                ? leader.group.rotation.y
-                : Math.atan2(freeTangent.x, freeTangent.z);
+            guardYaw !== null
+              ? guardYaw
+              : c.scatterTimer > 0
+                ? Math.atan2(c.scatterDir.x, c.scatterDir.z)
+                : isSchoolActive && c.schoolDelay <= 0 && c !== leader
+                  ? leader.group.rotation.y
+                  : Math.atan2(freeTangent.x, freeTangent.z);
           c.group.rotation.y += shortestAngleDiff(c.group.rotation.y, desiredYaw) * Math.min(1, dt * 6);
           c.group.userData.tail.rotation.y = Math.sin(now * 0.01 + c.phase) * 0.45;
         } else if (c.kind === 'cat') {
@@ -4324,12 +5169,38 @@
 
   function initParallaxAndEffects() {
     const progressEl = document.getElementById('scroll-progress');
+    const backToTopBtn = document.getElementById('back-to-top');
+    const siteHeader = document.querySelector('.site-header');
+    const mainNav = document.querySelector('.main-nav');
     const parallaxEls = document.querySelectorAll('.parallax-orb, .parallax-rings');
     let ticking = false;
+    let lastScrollY = window.scrollY || window.pageYOffset || 0;
+
+    if (backToTopBtn) {
+      backToTopBtn.addEventListener('click', () => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    }
 
     function updateScrollEffects() {
       ticking = false;
       const sy = window.scrollY || window.pageYOffset || 0;
+      const delta = sy - lastScrollY;
+      if (siteHeader) {
+        const menuOpen = mainNav && mainNav.classList.contains('is-open');
+        siteHeader.classList.toggle('is-scrolled', sy > 40);
+        if (sy <= 80 || menuOpen) {
+          siteHeader.classList.remove('is-hidden');
+        } else if (delta > 6 && sy > 120) {
+          siteHeader.classList.add('is-hidden');
+        } else if (delta < -4) {
+          siteHeader.classList.remove('is-hidden');
+        }
+      }
+      lastScrollY = sy;
+      if (backToTopBtn) {
+        backToTopBtn.classList.toggle('is-visible', sy > 300);
+      }
       const docH = document.documentElement.scrollHeight - window.innerHeight;
       if (progressEl && docH > 0) {
         progressEl.style.width = `${Math.min(100, Math.max(0, (sy / docH) * 100))}%`;
