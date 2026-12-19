@@ -526,8 +526,16 @@ section,
   z-index: 100;
 }
 
-.gallery-stage-wrap.is-touch-looking {
-  box-shadow: inset 0 0 0 2px rgba(226, 184, 116, 0.78), 0 24px 60px rgba(35, 32, 29, 0.18);
+.gallery-stage-wrap.is-camera-active::after,
+.gallery-stage-wrap.is-touch-looking::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  pointer-events: none;
+  border-radius: inherit;
+  border: 3px solid #e2b874;
+  box-shadow: inset 0 0 26px rgba(212, 163, 89, 0.45), 0 0 22px rgba(212, 163, 89, 0.38);
 }
 
 #gallery-3d-canvas {
@@ -1136,6 +1144,7 @@ section,
   align-items: center;
   justify-content: center;
   padding: 20px;
+  overscroll-behavior: contain;
 }
 
 .artwork-modal-card {
@@ -1147,7 +1156,8 @@ section,
   max-width: 960px;
   width: 100%;
   max-height: 90vh;
-  overflow: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: grid;
   grid-template-columns: 1.15fr 1fr;
 }
@@ -1158,15 +1168,21 @@ section,
   right: 12px;
   width: 34px;
   height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 50%;
-  border: none;
-  background: rgba(255, 255, 255, 0.14);
-  color: var(--ink-main);
+  border: 1.5px solid rgba(226, 184, 116, 0.78);
+  background: rgba(11, 12, 16, 0.88);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+  color: #fff8eb;
   font-size: 16px;
   font-weight: 700;
+  line-height: 1;
   cursor: pointer;
-  z-index: 5;
-  transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease;
+  z-index: 6;
+  transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
 
 .modal-close-btn:hover {
@@ -1495,6 +1511,14 @@ section,
 
   .artwork-modal-card {
     grid-template-columns: 1fr;
+  }
+
+  .modal-image-col {
+    min-height: 240px;
+  }
+
+  .modal-image-col img {
+    max-height: 58vh;
   }
 
   .editorial-left,

@@ -369,13 +369,20 @@
     document.getElementById('modal-artist-role').textContent = artist.role || '';
     document.getElementById('modal-artist-bio').textContent = artist.bio || '';
 
-    document.getElementById('artwork-modal').classList.remove('hidden');
+    const modal = document.getElementById('artwork-modal');
+    modal.classList.remove('hidden');
+    const card = modal.querySelector('.artwork-modal-card');
+    if (card) card.scrollTop = 0;
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
   }
 
   function closeArtworkModal() {
     document.getElementById('artwork-modal').classList.add('hidden');
     const mag = document.getElementById('modal-magnifier');
     if (mag) mag.classList.add('hidden');
+    document.documentElement.style.overflow = '';
+    document.body.style.overflow = '';
   }
 
   // Curator Editor Modal
@@ -769,6 +776,70 @@
     skylightGlass.rotation.x = Math.PI / 2;
     skylightGlass.position.set(0, glassY, 0);
     scene.add(skylightGlass);
+
+    // Dynamic shadow-casting skylight SpotLight + soft ground light pool (moves with sun/moon; no trapezoid mesh)
+    const skylightBeamLight = new THREE.SpotLight(0x8cb4f5, 0.55, 24, 0.56, 0.72, 1.0);
+    skylightBeamLight.position.set(0, ROOM_H + 5.2, 0);
+    skylightBeamLight.target.position.set(0, 0, 0);
+    skylightBeamLight.castShadow = true;
+    skylightBeamLight.shadow.mapSize.set(1024, 1024);
+    skylightBeamLight.shadow.bias = -0.0005;
+    skylightBeamLight.shadow.camera.near = 2;
+    skylightBeamLight.shadow.camera.far = 20;
+    scene.add(skylightBeamLight);
+    scene.add(skylightBeamLight.target);
+
+    const floorPoolCanvas = document.createElement('canvas');
+    floorPoolCanvas.width = 256;
+    floorPoolCanvas.height = 256;
+    const fpCtx = floorPoolCanvas.getContext('2d');
+    const fpGrad = fpCtx.createRadialGradient(128, 128, 12, 128, 128, 126);
+    fpGrad.addColorStop(0, 'rgba(255,255,255,0.95)');
+    fpGrad.addColorStop(0.5, 'rgba(255,255,255,0.38)');
+    fpGrad.addColorStop(1, 'rgba(255,255,255,0)');
+    fpCtx.fillStyle = fpGrad;
+    fpCtx.fillRect(0, 0, 256, 256);
+    const floorPoolMat = new THREE.MeshBasicMaterial({
+      color: 0x8cb4f5,
+      map: new THREE.CanvasTexture(floorPoolCanvas),
+      transparent: true,
+      opacity: 0.08,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const skylightFloorPool = new THREE.Mesh(new THREE.PlaneGeometry(11.5, 7.6), floorPoolMat);
+    skylightFloorPool.rotation.x = -Math.PI / 2;
+    skylightFloorPool.position.set(0, 0.014, 0);
+    scene.add(skylightFloorPool);
+
+    const activeSkylightColor = new THREE.Color(0x8cb4f5);
+    const activeSkylightTarget = new THREE.Vector3(0, 0, 0);
+    let activeSkylightStrength = 0.25;
+
+    function applySkylightTint(rootObj, tintCol, weight) {
+      rootObj.traverse((node) => {
+        if (!node.isMesh || !node.material) return;
+        const mats = Array.isArray(node.material) ? node.material : [node.material];
+        for (let m = 0; m < mats.length; m++) {
+          const mat = mats[m];
+          if (!mat || !mat.isMeshStandardMaterial) continue;
+          if (!mat.userData._skyOrigSaved) {
+            mat.userData._skyOrigSaved = true;
+            mat.userData._origEmissive = mat.emissive ? mat.emissive.clone() : new THREE.Color(0x000000);
+            mat.userData._origEmissiveInt = typeof mat.emissiveIntensity === 'number' ? mat.emissiveIntensity : 0;
+          }
+          const origCol = mat.userData._origEmissive;
+          const origInt = mat.userData._origEmissiveInt;
+          if (weight > 0.01) {
+            mat.emissive.copy(origCol).lerp(tintCol, Math.min(0.85, weight));
+            mat.emissiveIntensity = Math.max(origInt, weight * 0.42);
+          } else {
+            mat.emissive.copy(origCol);
+            mat.emissiveIntensity = origInt;
+          }
+        }
+      });
+    }
 
     // Dynamic outdoor sky canvas (starry night, soft seamless clouds, moving moon & sun)
     const skyCanvas = document.createElement('canvas');
@@ -1320,6 +1391,51 @@
 
       glassTex.needsUpdate = true;
       updateRoofSilhouettes(now, dtSky, dayFactor);
+
+      // Project dynamic skylight beam & atmospheric light shaft into the gallery interior
+      const skyBeamCol = new THREE.Color(0x8cb4f5);
+      const dayBeamCol = new THREE.Color(0xfff1cc);
+      const twiBeamCol = new THREE.Color(0xf4a261);
+      skyBeamCol.lerp(dayBeamCol, dayFactor);
+      if (twilight > 0.05) {
+        skyBeamCol.lerp(twiBeamCol, Math.min(0.65, twilight * 0.7));
+      }
+      let beamInt = 0.38 + dayFactor * 1.15;
+      let shaftOp = 0.014 + dayFactor * 0.036;
+      if (weatherType === 'rain') {
+        skyBeamCol.lerp(new THREE.Color(0x6c88a8), 0.55);
+        beamInt *= 0.45;
+        shaftOp *= 0.35;
+      } else if (weatherType === 'snow') {
+        skyBeamCol.lerp(new THREE.Color(0xdbeafe), 0.45);
+        beamInt *= 0.72;
+        shaftOp *= 0.65;
+      } else if (weatherType === 'rainbow') {
+        skyBeamCol.lerp(new THREE.Color(0xfde68a), 0.3);
+        beamInt *= 1.08;
+        shaftOp *= 1.15;
+      }
+
+      // Move real shadow-casting SpotLight & floor light pool with the sun/moon arc
+      const arcProg = cycle >= 0.45 ? (cycle - 0.45) / 0.55 : cycle / 0.55;
+      const celestialX = (arcProg - 0.5) * 6.2;
+      const celestialZ = -Math.sin(arcProg * Math.PI) * 2.2;
+      const targetX = -celestialX * 0.65;
+      const targetZ = -celestialZ * 0.55;
+
+      skylightBeamLight.color.copy(skyBeamCol);
+      skylightBeamLight.intensity = beamInt * 1.25;
+      skylightBeamLight.position.set(celestialX, ROOM_H + 5.2, celestialZ);
+      skylightBeamLight.target.position.set(targetX, 0, targetZ);
+      skylightBeamLight.target.updateMatrixWorld();
+
+      floorPoolMat.color.copy(skyBeamCol);
+      floorPoolMat.opacity = Math.min(0.26, shaftOp * 4.2);
+      skylightFloorPool.position.set(targetX, 0.014, targetZ);
+
+      activeSkylightColor.copy(skyBeamCol);
+      activeSkylightTarget.set(targetX, 0, targetZ);
+      activeSkylightStrength = THREE.MathUtils.clamp(beamInt / 1.5, 0.12, 1.0);
     }
     updateSkylight(0);
 
@@ -2071,7 +2187,7 @@
       }
       touchLookActive = false;
       activeTouchId = null;
-      stageWrap.classList.remove('is-touch-looking');
+      stageWrap.classList.remove('is-touch-looking', 'is-camera-active');
     };
 
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -2088,8 +2204,8 @@
           if (isDragging && !dragMoved && activeTouchId === e.pointerId) {
             touchLookActive = true;
             glideTarget = null;
-            stageWrap.classList.add('is-touch-looking');
-            if (navigator.vibrate) navigator.vibrate(15);
+            stageWrap.classList.add('is-touch-looking', 'is-camera-active');
+            if (navigator.vibrate) navigator.vibrate(35);
           }
         }, 260);
         return;
@@ -2099,6 +2215,7 @@
       prevPointer = { x: e.clientX, y: e.clientY };
       downPointer = { x: e.clientX, y: e.clientY };
       glideTarget = null;
+      stageWrap.classList.add('is-camera-active');
     });
 
     canvas.addEventListener(
@@ -5128,6 +5245,18 @@
 
       // Prevent floor characters from walking through one another
       resolveFloorAgentCollisions();
+
+      // Tint objects & characters entering the skylight-illuminated area on the floor
+      for (let i = 0; i < roamCompanions.length; i++) {
+        const rc = roamCompanions[i];
+        const dx = rc.group.position.x - activeSkylightTarget.x;
+        const dz = rc.group.position.z - activeSkylightTarget.z;
+        const normDist = Math.hypot(dx / 5.4, dz / 3.8);
+        const zoneWeight = Math.max(0, 1 - normDist) * activeSkylightStrength;
+        applySkylightTint(rc.group, activeSkylightColor, zoneWeight);
+      }
+      const pedNormDist = Math.hypot(activeSkylightTarget.x / 5.4, activeSkylightTarget.z / 3.8);
+      applySkylightTint(pedestal, activeSkylightColor, Math.max(0, 1 - pedNormDist) * activeSkylightStrength * 0.65);
 
       // Periodic ambient sounds for eagle screech, ocean tide swells, cat meows & dog barks
       let hasBird = false, hasCat = false, hasPuppy = false, hasBigDog = false, hasElephant = false, hasSea = false;
