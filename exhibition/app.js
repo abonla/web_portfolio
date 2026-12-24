@@ -2705,7 +2705,7 @@
       if (id === 'w1-4') return { kind: 'walker', style: 'pearl', color: 0xca8a04 };
       if (id === 'w1-5') return { kind: 'walker', style: 'judith', color: 0xb45309 };
       if (id === 'w2-1') return { kind: 'walker', style: 'purple_girl', color: 0xa855f7 };
-      if (id === 'w7-5') return { kind: 'walker', style: 'purple_girl', color: 0x10b981 };
+      if (id === 'w7-5') return { kind: 'walker', style: 'flora', color: 0x6ee7b7 };
       return { kind: 'walker', style: 'visitor', color: 0xd4a359 };
     }
 
@@ -3502,6 +3502,111 @@
         }
         g.userData.petals = petals;
         g.add(crown, backHair, dressSkirt);
+      } else if (style === 'flora') {
+        // Goddess of Flowers (花神): spiraling thorny vines around torso/neck + lush floral & foliage crown
+        const vineMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.55 });
+        const leafMat = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.6 });
+        const darkLeafMat = new THREE.MeshStandardMaterial({ color: 0x1e1b4b, roughness: 0.65 });
+        const budMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0x7f1d1d, emissiveIntensity: 0.2 });
+
+        const dressSkirt = new THREE.Mesh(
+          new THREE.ConeGeometry(0.34, 0.56, 14),
+          new THREE.MeshStandardMaterial({ color: 0x6ee7b7, roughness: 0.62 })
+        );
+        dressSkirt.position.y = 0.44;
+        g.add(dressSkirt);
+
+        // Crimson lips & single crimson petal teardrop on cheek (matching the painting)
+        const lip = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 6), budMat);
+        lip.scale.set(1.35, 0.55, 0.6);
+        lip.position.set(0, 1.07, 0.225);
+        const cheekPetal = new THREE.Mesh(new THREE.PlaneGeometry(0.028, 0.042), budMat);
+        cheekPetal.position.set(0.085, 1.11, 0.222);
+        cheekPetal.rotation.z = -0.25;
+        g.add(lip, cheekPetal);
+
+        // Helical green vines wrapping around skirt, torso, shoulders & neck
+        for (let v = 0; v < 3; v++) {
+          const pts = [];
+          const offsetAng = (v / 3) * Math.PI * 2;
+          for (let s = 0; s <= 12; s++) {
+            const frac = s / 12;
+            const y = 0.26 + frac * 0.84;
+            const rad = y < 0.55 ? 0.31 - (y - 0.26) * 0.2 : y < 0.92 ? 0.25 : 0.14;
+            const a = offsetAng + frac * Math.PI * 2.4;
+            pts.push(new THREE.Vector3(Math.cos(a) * rad, y, Math.sin(a) * rad));
+          }
+          const vineGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.016, 6, false);
+          g.add(new THREE.Mesh(vineGeo, vineMat));
+
+          // Leaves & red buds sprouting along each vine
+          for (let k = 2; k <= 10; k += 2) {
+            const p = pts[k];
+            const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.11, 5), leafMat);
+            leaf.position.copy(p);
+            leaf.rotation.set(0.6, k * 0.8, 0.5);
+            const bud = new THREE.Mesh(new THREE.SphereGeometry(0.02, 6, 6), budMat);
+            bud.position.set(p.x * 1.08, p.y + 0.02, p.z * 1.08);
+            g.add(leaf, bud);
+          }
+        }
+
+        // Lush foliage & blooming flowers covering the top/upper-face of her head (Flora crown)
+        const floraGroup = new THREE.Group();
+        floraGroup.position.set(0, 1.32, 0.01);
+        for (let f = 0; f < 16; f++) {
+          const ang = (f / 16) * Math.PI * 2;
+          const r = 0.14 + (f % 3) * 0.075;
+          const h = 0.02 + (f % 4) * 0.065;
+          const bush = new THREE.Mesh(
+            new THREE.DodecahedronGeometry(0.095 + (f % 2) * 0.035, 0),
+            f % 4 === 0 ? darkLeafMat : leafMat
+          );
+          bush.position.set(Math.cos(ang) * r, h, Math.sin(ang) * r);
+          bush.scale.set(1.1, 0.85, 1.1);
+          floraGroup.add(bush);
+        }
+
+        const bloomColors = [0xdc2626, 0xfef08a, 0xfb7185, 0xfffbeb, 0x818cf8, 0x34d399];
+        for (let b = 0; b < 14; b++) {
+          const ang = (b / 14) * Math.PI * 2 + 0.2;
+          const r = 0.15 + (b % 3) * 0.065;
+          const y = 0.04 + (b % 4) * 0.075;
+          const col = bloomColors[b % bloomColors.length];
+          const bloom = new THREE.Mesh(
+            new THREE.DodecahedronGeometry(0.055 + (b % 2) * 0.018, 0),
+            new THREE.MeshStandardMaterial({
+              color: col,
+              emissive: col,
+              emissiveIntensity: 0.22,
+              roughness: 0.45
+            })
+          );
+          bloom.position.set(Math.cos(ang) * r, y, Math.sin(ang) * r + 0.03);
+          floraGroup.add(bloom);
+        }
+        g.add(floraGroup);
+
+        // Swirling crimson, cream & mint petals aura
+        const petalGeo = new THREE.PlaneGeometry(0.085, 0.055);
+        const petals = [];
+        const petalCols = [0xdc2626, 0xfef08a, 0x6ee7b7, 0xfb7185];
+        for (let p = 0; p < 24; p++) {
+          const pMat = new THREE.MeshBasicMaterial({
+            color: petalCols[p % petalCols.length],
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.85
+          });
+          const petal = new THREE.Mesh(petalGeo, pMat);
+          const ang = (p / 24) * Math.PI * 2;
+          const rad = 0.45 + (p % 4) * 0.28;
+          petal.position.set(Math.cos(ang) * rad, 0.2 + (p * 0.11) % 2.4, Math.sin(ang) * rad);
+          petal.userData = { rad, ang, speedY: 0.35 + (p % 5) * 0.08, phase: p * 0.7 };
+          g.add(petal);
+          petals.push(petal);
+        }
+        g.userData.petals = petals;
       }
 
       if (style === 'fox' || style === 'nick') {
