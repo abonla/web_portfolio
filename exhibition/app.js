@@ -560,8 +560,8 @@
       sky: new THREE.Color(0x2a3347),
       ground: new THREE.Color(0x0b0a09),
       hemiInt: 0.22,
-      fogNear: 14,
-      fogFar: 38,
+      fogNear: 16,
+      fogFar: 48,
       mistOpacity: 0,
       c1: new THREE.Color(0xd4a359),
       c2: new THREE.Color(0x6d4c7d)
@@ -675,9 +675,9 @@
     scene.add(centerSpot);
     scene.add(centerSpot.target);
 
-    // Heptagonal Museum Rotunda: 7 walls (one dedicated wall per artist), R_IN = 14.5m, 6.8m high
+    // Heptagonal Museum Rotunda: 7 spacious walls (one dedicated wall per artist), R_IN = 17.5m, 6.8m high
     const WALL_COUNT = 7;
-    const R_IN = 14.5;
+    const R_IN = 17.5;
     const R_OUT = R_IN / Math.cos(Math.PI / WALL_COUNT);
     const WALL_W = 2 * R_IN * Math.tan(Math.PI / WALL_COUNT);
     const ROOM_W = R_IN * 2;
@@ -1693,105 +1693,53 @@
     addBench(-3.8, 0, Math.PI / 2);
     addBench(3.8, 0, Math.PI / 2);
 
-    // Wall Zone Banners (3D relief plaque + multi-layer embossed luminous typography)
-    function addWallSign(text, subtext, x, y, z, ry) {
+    // Wall Zone Projections (large Chinese-only light-projected typography directly on the dark wall)
+    function addWallSign(text, _subtext, x, y, z, ry) {
       const signGroup = new THREE.Group();
       signGroup.position.set(x, y, z);
       signGroup.rotation.y = ry;
 
-      // Subtle bronze rim + raised dark slate plaque
-      const rim = new THREE.Mesh(
-        new THREE.BoxGeometry(4.56, 0.98, 0.024),
-        new THREE.MeshStandardMaterial({ color: 0x7c5a2b, roughness: 0.35, metalness: 0.6 })
+      const c = document.createElement('canvas');
+      c.width = 2048;
+      c.height = 320;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, c.width, c.height);
+
+      // Large crisp Chinese projected typography (no backing glow/box, no English subtitle)
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '700 92px "Noto Serif TC", serif';
+      ctx.shadowColor = 'rgba(255, 224, 160, 0.92)';
+      ctx.shadowBlur = 30;
+      ctx.fillStyle = 'rgba(255, 248, 228, 0.95)';
+      ctx.fillText(text, 1024, 152);
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = '#fff9eb';
+      ctx.fillText(text, 1024, 152);
+
+      // Subtle projected light underline
+      ctx.shadowColor = 'rgba(226, 184, 116, 0.75)';
+      ctx.shadowBlur = 14;
+      const lineGrad = ctx.createLinearGradient(524, 0, 1524, 0);
+      lineGrad.addColorStop(0, 'rgba(226, 184, 116, 0)');
+      lineGrad.addColorStop(0.5, 'rgba(226, 184, 116, 0.68)');
+      lineGrad.addColorStop(1, 'rgba(226, 184, 116, 0)');
+      ctx.fillStyle = lineGrad;
+      ctx.fillRect(524, 232, 1000, 3);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.encoding = THREE.sRGBEncoding;
+      const projPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(11.8, 1.85),
+        new THREE.MeshBasicMaterial({
+          map: tex,
+          transparent: true,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        })
       );
-      rim.position.z = 0.012;
-      const plaque = new THREE.Mesh(
-        new THREE.BoxGeometry(4.48, 0.9, 0.042),
-        new THREE.MeshStandardMaterial({ color: 0x13151d, roughness: 0.65, metalness: 0.12 })
-      );
-      plaque.position.z = 0.021;
-      signGroup.add(rim, plaque);
-
-      // Build face texture (embossed luminous front) & extrusion shadow texture
-      const makeTextTex = (isDepthLayer) => {
-        const c = document.createElement('canvas');
-        c.width = 1024;
-        c.height = 220;
-        const ctx = c.getContext('2d');
-        ctx.clearRect(0, 0, c.width, c.height);
-
-        if (!isDepthLayer) {
-          const halo = ctx.createRadialGradient(512, 105, 30, 512, 105, 440);
-          halo.addColorStop(0, 'rgba(212, 163, 89, 0.24)');
-          halo.addColorStop(0.55, 'rgba(212, 163, 89, 0.06)');
-          halo.addColorStop(1, 'rgba(19, 20, 26, 0)');
-          ctx.fillStyle = halo;
-          ctx.fillRect(0, 0, c.width, c.height);
-        }
-
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = '700 72px "Noto Serif TC", serif';
-
-        if (isDepthLayer) {
-          ctx.fillStyle = '#4a3518';
-          ctx.fillText(text, 512, 82);
-        } else {
-          // Relief drop shadow + upper bevel highlight + luminous gold-ivory face
-          ctx.fillStyle = 'rgba(18, 12, 6, 0.85)';
-          ctx.fillText(text, 515, 86);
-          ctx.fillStyle = 'rgba(255, 250, 232, 0.9)';
-          ctx.fillText(text, 510.5, 80.5);
-
-          ctx.shadowColor = 'rgba(226, 184, 116, 0.92)';
-          ctx.shadowBlur = 24;
-          ctx.fillStyle = '#fff9eb';
-          ctx.fillText(text, 512, 82);
-          ctx.shadowBlur = 8;
-          ctx.fillText(text, 512, 82);
-
-          // Centered glowing accent rule
-          ctx.shadowColor = 'rgba(226, 184, 116, 0.85)';
-          ctx.shadowBlur = 12;
-          const lineGrad = ctx.createLinearGradient(312, 0, 712, 0);
-          lineGrad.addColorStop(0, 'rgba(212, 163, 89, 0)');
-          lineGrad.addColorStop(0.5, 'rgba(226, 184, 116, 0.95)');
-          lineGrad.addColorStop(1, 'rgba(212, 163, 89, 0)');
-          ctx.fillStyle = lineGrad;
-          ctx.fillRect(312, 134, 400, 3);
-
-          // Subtitle with soft golden shimmer
-          ctx.font = '600 28px "Cormorant Garamond", serif';
-          ctx.shadowColor = 'rgba(212, 163, 89, 0.7)';
-          ctx.shadowBlur = 14;
-          ctx.fillStyle = '#e8c486';
-          ctx.fillText(subtext, 512, 174);
-        }
-
-        const tex = new THREE.CanvasTexture(c);
-        tex.encoding = THREE.sRGBEncoding;
-        return tex;
-      };
-
-      const depthTex = makeTextTex(true);
-      const frontTex = makeTextTex(false);
-
-      // Stacked 3D relief depth slices protruding out from the plaque
-      [0.052, 0.06, 0.068].forEach((zOff) => {
-        const slice = new THREE.Mesh(
-          new THREE.PlaneGeometry(4.5, 0.96),
-          new THREE.MeshBasicMaterial({ map: depthTex, transparent: true, depthWrite: false })
-        );
-        slice.position.set(0.008, -0.008, zOff);
-        signGroup.add(slice);
-      });
-
-      const frontSign = new THREE.Mesh(
-        new THREE.PlaneGeometry(4.5, 0.96),
-        new THREE.MeshBasicMaterial({ map: frontTex, transparent: true, depthWrite: false })
-      );
-      frontSign.position.z = 0.078;
-      signGroup.add(frontSign);
+      projPlane.position.z = 0.025;
+      signGroup.add(projPlane);
 
       scene.add(signGroup);
       return signGroup;
@@ -1930,50 +1878,103 @@
       wallSignGroups.length = 0;
       clickableMeshes.length = 0;
 
+      const WALL_HERO_CONFIG = [
+        {
+          heroId: 'w1-5',
+          signTitle: '閉館之後，劍鋒上的復仇仍在低語',
+          signSub: 'AFTER CLOSING… THE BLADE STILL WHISPERS VENGEANCE'
+        },
+        {
+          heroId: 'w2-5',
+          signTitle: '閉館之後，人魚帶著金鱗游出了畫框',
+          signSub: 'AFTER CLOSING… THE GOLDEN MERMAID SWIMS FREE'
+        },
+        {
+          heroId: 'w3-3',
+          signTitle: '閉館之後，誰偷咬了一口深夜的漢堡？',
+          signSub: 'AFTER CLOSING… WHO TOOK A BITE AT MIDNIGHT?'
+        },
+        {
+          heroId: 'w4-5',
+          signTitle: '閉館之後，深海巨獸正悄悄張開巨口',
+          signSub: 'AFTER CLOSING… THE LEVIATHAN RISES FROM THE DEEP'
+        },
+        {
+          heroId: 'w5-4',
+          signTitle: '閉館之後，擠出的顏料長出了雙腳',
+          signSub: 'AFTER CLOSING… SPILLED PAINT FINDS ITS OWN FEET'
+        },
+        {
+          heroId: 'w6-3',
+          signTitle: '閉館之後，小象踏破了畫紙的邊界',
+          signSub: 'AFTER CLOSING… THE LITTLE ELEPHANT STEPS OUT'
+        },
+        {
+          heroId: 'w7-5',
+          signTitle: '閉館之後，覆面的繁花仍在夜色中綻放',
+          signSub: 'AFTER CLOSING… FLOWERS BLOOM IN THE SILENT DARK'
+        }
+      ];
+
+      // Spacious whole-wall salon slots: centered enlarged Hero + generously spaced staggered supporting works
+      const SUPPORT_SLOTS = [
+        { s: -5.15, y: 3.25 },
+        { s: -2.95, y: 1.50 },
+        { s: 2.95, y: 3.25 },
+        { s: 5.15, y: 1.50 },
+        { s: 6.85, y: 3.15 }
+      ];
+
       const artists = state.artists || [];
       const placements = [];
-      const avatarPlacements = [];
 
       artists.forEach((artist, wIdx) => {
         const wm = WALL_META[wIdx % WALL_META.length];
+        const cfg = WALL_HERO_CONFIG[wIdx % WALL_HERO_CONFIG.length];
         const works = artist.works || [];
         const wallR = R_IN - 0.06;
 
-        // 3D relief name sign at the top center of this student's dedicated wall
+        // 3D relief poetic "閉館之後…" wall sign (no artist name) inspired by the wall's hero artwork
         wallSignGroups.push(
           addWallSign(
-            `0${wIdx + 1} · ${artist.name}`,
-            `${(artist.enName || '').toUpperCase()} · ${works.length} WORKS`,
+            cfg.signTitle,
+            cfg.signSub,
             wm.outX * (R_IN - 0.04),
-            4.65,
+            5.32,
             wm.outZ * (R_IN - 0.04),
             wm.ry
           )
         );
 
-        const totalSlots = 1 + works.length; // Leftmost slot = artist portrait, remaining slots = works
-        const step = Math.min(2.15, (WALL_W - 3.0) / Math.max(1, totalSlots - 1));
-        const startS = -((totalSlots - 1) * step) / 2;
+        const heroWork = works.find((w) => w.id === cfg.heroId) || works[0];
+        const otherWorks = works.filter((w) => w !== heroWork);
 
-        avatarPlacements.push({
-          artist,
-          pos: new THREE.Vector3(
-            wm.outX * wallR + wm.rightX * startS,
-            2.38,
-            wm.outZ * wallR + wm.rightZ * startS
-          ),
-          ry: wm.ry
-        });
+        // Enlarged Hero Artwork centerpiece at exact wall center
+        if (heroWork) {
+          placements.push({
+            work: heroWork,
+            artist,
+            isHero: true,
+            pos: new THREE.Vector3(
+              wm.outX * wallR,
+              2.68,
+              wm.outZ * wallR
+            ),
+            ry: wm.ry
+          });
+        }
 
-        works.forEach((work, k) => {
-          const s = startS + (k + 1) * step;
+        // Supporting works staggered across the whole wall
+        otherWorks.forEach((work, k) => {
+          const slot = SUPPORT_SLOTS[k] || { s: -4.2 + k * 2.1, y: 2.3 };
           placements.push({
             work,
             artist,
+            isHero: false,
             pos: new THREE.Vector3(
-              wm.outX * wallR + wm.rightX * s,
-              2.38,
-              wm.outZ * wallR + wm.rightZ * s
+              wm.outX * wallR + wm.rightX * slot.s,
+              slot.y,
+              wm.outZ * wallR + wm.rightZ * slot.s
             ),
             ry: wm.ry
           });
@@ -2054,13 +2055,13 @@
         };
       }
 
-      placements.forEach(({ work, artist, pos, ry }) => {
+      placements.forEach(({ work, artist, isHero, pos, ry }) => {
         const group = new THREE.Group();
         group.position.copy(pos);
         group.rotation.y = ry;
 
-        const initW = 1.32;
-        const initH = 1.65;
+        const initW = isHero ? 2.05 : 1.15;
+        const initH = isHero ? 2.25 : 1.42;
         const resizeFrame = createRecessedFrameRig(group, initW, initH, { workId: work.id }, clickableMeshes);
 
         const artMat = new THREE.MeshStandardMaterial({
@@ -2100,7 +2101,7 @@
 
           if (tex.image && tex.image.width && tex.image.height) {
             const aspect = tex.image.width / tex.image.height;
-            const maxSide = 1.54;
+            const maxSide = isHero ? 2.55 : 1.38;
             const artW = aspect >= 1 ? maxSide : maxSide * aspect;
             const artH = aspect >= 1 ? maxSide / aspect : maxSide;
             artPlane.geometry.dispose();
@@ -2110,10 +2111,10 @@
           }
         });
 
-        // Compute ideal viewing position 2.75m in front of artwork & ceiling track spotlight position
+        // Compute ideal viewing position (further back for enlarged hero centerpiece) & ceiling spotlight
         const normal = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry);
-        const viewPos = pos.clone().addScaledVector(normal, 2.75);
-        viewPos.y = 1.72;
+        const viewPos = pos.clone().addScaledVector(normal, isHero ? 3.55 : 2.55);
+        viewPos.y = isHero ? 2.05 : 1.72;
         const spotPos = pos.clone().addScaledVector(normal, 1.65);
         spotPos.y = 6.28;
         const spotLensMat = createTrackSpotlight(spotPos, pos, false);
@@ -2124,72 +2125,6 @@
         artworkNodes.push({
           workId: work.id,
           mediumKey: work.mediumKey,
-          group,
-          artPos: pos.clone(),
-          spotPos,
-          spotLensMat,
-          viewPos,
-          viewYaw
-        });
-        scene.add(group);
-      });
-
-      // Framed Artist Portraits placed on the left of each student's dedicated wall
-      avatarPlacements.forEach(({ artist, pos, ry }) => {
-        const normal = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry);
-        const group = new THREE.Group();
-        group.position.copy(pos);
-        group.rotation.y = ry;
-
-        const avatarSize = 1.14;
-        createRecessedFrameRig(group, avatarSize, avatarSize, { artistId: artist.id }, clickableMeshes);
-
-        const avatarMat = new THREE.MeshStandardMaterial({
-          color: 0xffffff,
-          roughness: 0.6,
-          metalness: 0.02,
-          emissive: new THREE.Color(0xffffff),
-          emissiveIntensity: 0.16
-        });
-        const avatarPlane = new THREE.Mesh(new THREE.PlaneGeometry(avatarSize, avatarSize), avatarMat);
-        avatarPlane.position.z = 0.016;
-        avatarPlane.userData = { artistId: artist.id };
-        group.add(avatarPlane);
-
-        if (artist.avatar) {
-          loadTextureQueued(artist.avatar, (tex) => {
-            avatarMat.map = tex;
-            avatarMat.emissiveMap = tex;
-            avatarMat.needsUpdate = true;
-          });
-        }
-
-        // Nameplate below avatar
-        const nameTex = createArtistPlacardTexture(artist);
-        const nameplate = new THREE.Mesh(
-          new THREE.PlaneGeometry(0.84, 0.33),
-          new THREE.MeshStandardMaterial({
-            map: nameTex,
-            roughness: 0.85,
-            emissive: new THREE.Color(0xffffff),
-            emissiveMap: nameTex,
-            emissiveIntensity: 0.16
-          })
-        );
-        nameplate.position.set(0, -(avatarSize + 0.38) / 2 - 0.28, 0.01);
-        nameplate.userData = { artistId: artist.id };
-        group.add(nameplate);
-
-        const viewPos = pos.clone().addScaledVector(normal, 2.75);
-        viewPos.y = 1.72;
-        const spotPos = pos.clone().addScaledVector(normal, 1.65);
-        spotPos.y = 6.28;
-        const spotLensMat = createTrackSpotlight(spotPos, pos, false);
-        const viewYaw = Math.atan2(normal.x, normal.z);
-
-        clickableMeshes.push(avatarPlane, nameplate);
-        artistNodes.push({
-          artistId: artist.id,
           group,
           artPos: pos.clone(),
           spotPos,
@@ -4544,7 +4479,7 @@
     };
     WALL_META.forEach((wm, idx) => {
       ZONES[`artist-${idx + 1}`] = {
-        pos: new THREE.Vector3(wm.outX * (R_IN - 8.4), 1.74, wm.outZ * (R_IN - 8.4)),
+        pos: new THREE.Vector3(wm.outX * (R_IN - 9.8), 1.76, wm.outZ * (R_IN - 9.8)),
         yaw: wm.ry,
         pitch: 0.02
       };
