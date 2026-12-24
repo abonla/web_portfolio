@@ -1586,3 +1586,76 @@ section,
   outline: 2px solid var(--accent-deep);
   outline-offset: 2px;
 }
+
+/* 《閉館之後…》觀展守則樣式 */
+.rules-list {
+  margin: 14px 0 18px;
+  padding-left: 20px;
+  color: #e7e2d8;
+  font-size: 13.5px;
+  line-height: 1.75;
+}
+
+.rules-list li {
+  margin-bottom: 6px;
+}
+
+.gallery-rules-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(7, 9, 14, 0.72);
+  backdrop-filter: blur(6px);
+}
+
+.gallery-rules-overlay.hidden {
+  display: none;
+}
+
+.gallery-rules-card {
+  position: relative;
+  max-width: 480px;
+  width: 100%;
+  padding: 24px 26px 20px;
+  border-radius: 14px;
+  background: linear-gradient(160deg, rgba(20, 22, 30, 0.96), rgba(11, 12, 16, 0.98));
+  border: 1px solid rgba(212, 163, 89, 0.48);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+  color: var(--ink-main);
+}
+
+.gallery-rules-card h4 {
+  margin: 4px 0 10px;
+  font-family: var(--font-serif);
+  font-size: 22px;
+  color: var(--accent-deep);
+}
+
+.rules-kicker {
+  margin: 0;
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+  color: var(--ink-muted);
+}
+
+.rules-close-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid rgba(226, 184, 116, 0.5);
+  background: rgba(15, 23, 42, 0.85);
+  color: #f3efe6;
+  cursor: pointer;
+}
+
+.rules-close-btn:hover {
+  background: var(--accent-blue);
+  color: #0b0c10;
+}

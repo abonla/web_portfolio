@@ -675,57 +675,99 @@
     scene.add(centerSpot);
     scene.add(centerSpot.target);
 
-    // Room dimensions: 24m wide (X: -12..12), 30m deep (Z: -15..15), 6.8m high
-    const ROOM_W = 24;
-    const ROOM_D = 30;
+    // Heptagonal Museum Rotunda: 7 walls (one dedicated wall per artist), R_IN = 14.5m, 6.8m high
+    const WALL_COUNT = 7;
+    const R_IN = 14.5;
+    const R_OUT = R_IN / Math.cos(Math.PI / WALL_COUNT);
+    const WALL_W = 2 * R_IN * Math.tan(Math.PI / WALL_COUNT);
+    const ROOM_W = R_IN * 2;
+    const ROOM_D = R_IN * 2;
     const ROOM_H = 6.8;
+
+    const WALL_META = Array.from({ length: WALL_COUNT }, (_, w) => {
+      const theta = (w / WALL_COUNT) * Math.PI * 2;
+      const outX = Math.sin(theta);
+      const outZ = -Math.cos(theta);
+      return {
+        idx: w,
+        theta,
+        ry: -theta,
+        outX,
+        outZ,
+        inX: -outX,
+        inZ: -outZ,
+        rightX: Math.cos(theta),
+        rightZ: Math.sin(theta)
+      };
+    });
+
+    function clampInsideHeptagon(pos, margin) {
+      const limit = R_IN - margin;
+      for (let i = 0; i < WALL_META.length; i++) {
+        const w = WALL_META[i];
+        const dOut = pos.x * w.outX + pos.z * w.outZ;
+        if (dOut > limit) {
+          const push = dOut - limit;
+          pos.x += w.inX * push;
+          pos.z += w.inZ * push;
+        }
+      }
+    }
+
+    function makeHeptagonShape(radius) {
+      const shape = new THREE.Shape();
+      for (let i = 0; i < WALL_COUNT; i++) {
+        const tv = ((i + 0.5) / WALL_COUNT) * Math.PI * 2;
+        const vx = Math.sin(tv) * radius;
+        const vy = Math.cos(tv) * radius;
+        if (i === 0) shape.moveTo(vx, vy);
+        else shape.lineTo(vx, vy);
+      }
+      shape.closePath();
+      return shape;
+    }
 
     // Procedural wood/terrazzo museum floor texture
     const floorTex = createFloorTexture();
     floorTex.wrapS = THREE.RepeatWrapping;
     floorTex.wrapT = THREE.RepeatWrapping;
-    floorTex.repeat.set(8, 6);
+    floorTex.repeat.set(0.28, 0.28);
 
     const floorMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(ROOM_W, ROOM_D),
+      new THREE.ShapeGeometry(makeHeptagonShape(R_OUT)),
       new THREE.MeshStandardMaterial({ map: floorTex, color: 0x3b3835, roughness: 0.65, metalness: 0.08 })
     );
     floorMesh.rotation.x = -Math.PI / 2;
     floorMesh.receiveShadow = true;
     scene.add(floorMesh);
 
-    // Walls (deep ink-charcoal museum plaster for "墨色微光")
+    // 7 Perimeter Walls + Corner Pilasters (Night at the Canvas Museum)
     const wallMat = new THREE.MeshStandardMaterial({ color: 0x181920, roughness: 0.92 });
     const trimMat = new THREE.MeshStandardMaterial({ color: 0x0f1014, roughness: 0.7 });
 
-    function addWall(w, h, x, y, z, ry) {
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), wallMat);
-      mesh.position.set(x, y, z);
-      mesh.rotation.y = ry;
+    WALL_META.forEach((w) => {
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(WALL_W + 0.16, ROOM_H), wallMat);
+      mesh.position.set(w.outX * R_IN, ROOM_H / 2, w.outZ * R_IN);
+      mesh.rotation.y = w.ry;
       mesh.receiveShadow = true;
       scene.add(mesh);
 
-      // Baseboard trim
-      const base = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, 0.08), trimMat);
-      base.position.set(x, 0.08, z);
-      base.rotation.y = ry;
+      const base = new THREE.Mesh(new THREE.BoxGeometry(WALL_W + 0.16, 0.16, 0.08), trimMat);
+      base.position.set(w.outX * R_IN, 0.08, w.outZ * R_IN);
+      base.rotation.y = w.ry;
       scene.add(base);
-    }
 
-    addWall(ROOM_W, ROOM_H, 0, ROOM_H / 2, -ROOM_D / 2, 0); // North
-    addWall(ROOM_W, ROOM_H, 0, ROOM_H / 2, ROOM_D / 2, Math.PI); // South
-    addWall(ROOM_D, ROOM_H, -ROOM_W / 2, ROOM_H / 2, 0, Math.PI / 2); // West
-    addWall(ROOM_D, ROOM_H, ROOM_W / 2, ROOM_H / 2, 0, -Math.PI / 2); // East
+      const tv = ((w.idx + 0.5) / WALL_COUNT) * Math.PI * 2;
+      const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.26, ROOM_H, 0.26), trimMat);
+      pilaster.position.set(Math.sin(tv) * R_OUT, ROOM_H / 2, -Math.cos(tv) * R_OUT);
+      pilaster.rotation.y = -tv;
+      scene.add(pilaster);
+    });
 
-    // Ceiling with real 10x6 skylight cutout, recessed glass pane & dynamic starry sky / sun-moon / clouds
+    // Heptagonal Ceiling with real 10x6 skylight cutout, recessed glass pane & dynamic starry sky / sun-moon / clouds
     const skyW = 10;
     const skyD = 6;
-    const ceilShape = new THREE.Shape();
-    ceilShape.moveTo(-ROOM_W / 2, -ROOM_D / 2);
-    ceilShape.lineTo(ROOM_W / 2, -ROOM_D / 2);
-    ceilShape.lineTo(ROOM_W / 2, ROOM_D / 2);
-    ceilShape.lineTo(-ROOM_W / 2, ROOM_D / 2);
-    ceilShape.closePath();
+    const ceilShape = makeHeptagonShape(R_OUT);
     const skyHole = new THREE.Path();
     skyHole.moveTo(-skyW / 2, -skyD / 2);
     skyHole.lineTo(-skyW / 2, skyD / 2);
@@ -1453,23 +1495,26 @@
     const trackMat = new THREE.MeshStandardMaterial({ color: 0x1f2430, metalness: 0.65, roughness: 0.4 });
     const fixtureMat = new THREE.MeshStandardMaterial({ color: 0x161922, metalness: 0.72, roughness: 0.32 });
     const trackY = ROOM_H - 0.24;
-    const addTrackRail = (w, d, x, z) => {
+    const addTrackRail = (w, d, x, z, ry = 0) => {
       const rail = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, d), trackMat);
       rail.position.set(x, trackY, z);
+      rail.rotation.y = ry;
       scene.add(rail);
-      const count = Math.max(2, Math.round(Math.max(w, d) / 4.5));
+      const len = Math.max(w, d);
+      const count = Math.max(2, Math.round(len / 4.5));
       for (let i = 0; i < count; i++) {
         const frac = count === 1 ? 0.5 : i / (count - 1) - 0.5;
+        const off = frac * (len - 1);
         const hanger = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.24, 6), trackMat);
-        hanger.position.set(x + (w > d ? frac * (w - 1) : 0), ROOM_H - 0.12, z + (d > w ? frac * (d - 1) : 0));
+        hanger.position.set(x + Math.cos(ry) * off, ROOM_H - 0.12, z - Math.sin(ry) * off);
         scene.add(hanger);
       }
     };
-    addTrackRail(20.8, 0.09, 0, -(ROOM_D / 2 - 1.71)); // North rail
-    addTrackRail(20.8, 0.09, 0, ROOM_D / 2 - 1.71);    // South rail
-    addTrackRail(0.09, 26.8, ROOM_W / 2 - 1.71, 0);    // East rail
-    addTrackRail(0.09, 26.8, -(ROOM_W / 2 - 1.71), 0); // West rail
-    addTrackRail(2.8, 0.09, 0, 1.4);                   // Center sculpture hero rail
+    const railR = R_IN - 1.71;
+    WALL_META.forEach((w) => {
+      addTrackRail(WALL_W - 1.8, 0.09, w.outX * railR, w.outZ * railR, w.ry);
+    });
+    addTrackRail(2.8, 0.09, 0, 1.4, 0); // Center sculpture hero rail
 
     function createTrackSpotlight(spotPos, targetPos, alwaysLit) {
       const mount = new THREE.Group();
@@ -1749,14 +1794,11 @@
       signGroup.add(frontSign);
 
       scene.add(signGroup);
+      return signGroup;
     }
 
-    addWallSign('原子筆畫展區', 'BALLPOINT PEN · NORTH WALL', 0, 4.65, -ROOM_D / 2 + 0.04, 0);
-    addWallSign('麥克筆展區', 'MARKER · EAST WALL', ROOM_W / 2 - 0.04, 4.65, 0, -Math.PI / 2);
-    addWallSign('水彩展區', 'WATERCOLOR · WEST WALL', -ROOM_W / 2 + 0.04, 4.65, 0, Math.PI / 2);
-    addWallSign('輔大應美系 七人聯展', 'FJU APPLIED ARTS · SERENDIPITY', 0, 4.65, ROOM_D / 2 - 0.04, Math.PI);
-
-    // Hang Artworks along the 3 medium walls + 7 Artist Portraits on the South Wall
+    // Hang each artist's wall sign, framed portrait & works on one dedicated wall of the 7-sided heptagon
+    const wallSignGroups = [];
     const clickableMeshes = [];
     const artworkNodes = [];
     const artistNodes = [];
@@ -1884,37 +1926,59 @@
       artworkNodes.length = 0;
       artistNodes.forEach((node) => scene.remove(node.group));
       artistNodes.length = 0;
+      wallSignGroups.forEach((sg) => scene.remove(sg));
+      wallSignGroups.length = 0;
       clickableMeshes.length = 0;
 
-      const all = getAllWorks();
-      const byMedium = {
-        pen: all.filter((x) => x.work.mediumKey === 'pen'),
-        marker: all.filter((x) => x.work.mediumKey === 'marker'),
-        watercolor: all.filter((x) => x.work.mediumKey === 'watercolor')
-      };
-
+      const artists = state.artists || [];
       const placements = [];
+      const avatarPlacements = [];
 
-      // North Wall (pen)
-      placeAlongWall(byMedium.pen, (i, count) => {
-        const span = Math.min(ROOM_W - 4.5, Math.max(0, (count - 1) * 2.8));
-        const x = count === 1 ? 0 : -span / 2 + (span / (count - 1)) * i;
-        return { pos: new THREE.Vector3(x, 2.35, -ROOM_D / 2 + 0.06), ry: 0 };
-      }, placements);
+      artists.forEach((artist, wIdx) => {
+        const wm = WALL_META[wIdx % WALL_META.length];
+        const works = artist.works || [];
+        const wallR = R_IN - 0.06;
 
-      // East Wall (marker)
-      placeAlongWall(byMedium.marker, (i, count) => {
-        const span = Math.min(ROOM_D - 4.0, Math.max(0, (count - 1) * 2.6));
-        const z = count === 1 ? 0 : -span / 2 + (span / (count - 1)) * i;
-        return { pos: new THREE.Vector3(ROOM_W / 2 - 0.06, 2.35, z), ry: -Math.PI / 2 };
-      }, placements);
+        // 3D relief name sign at the top center of this student's dedicated wall
+        wallSignGroups.push(
+          addWallSign(
+            `0${wIdx + 1} · ${artist.name}`,
+            `${(artist.enName || '').toUpperCase()} · ${works.length} WORKS`,
+            wm.outX * (R_IN - 0.04),
+            4.65,
+            wm.outZ * (R_IN - 0.04),
+            wm.ry
+          )
+        );
 
-      // West Wall (watercolor)
-      placeAlongWall(byMedium.watercolor, (i, count) => {
-        const span = Math.min(ROOM_D - 4.0, Math.max(0, (count - 1) * 2.6));
-        const z = count === 1 ? 0 : span / 2 - (span / (count - 1)) * i;
-        return { pos: new THREE.Vector3(-ROOM_W / 2 + 0.06, 2.35, z), ry: Math.PI / 2 };
-      }, placements);
+        const totalSlots = 1 + works.length; // Leftmost slot = artist portrait, remaining slots = works
+        const step = Math.min(2.15, (WALL_W - 3.0) / Math.max(1, totalSlots - 1));
+        const startS = -((totalSlots - 1) * step) / 2;
+
+        avatarPlacements.push({
+          artist,
+          pos: new THREE.Vector3(
+            wm.outX * wallR + wm.rightX * startS,
+            2.38,
+            wm.outZ * wallR + wm.rightZ * startS
+          ),
+          ry: wm.ry
+        });
+
+        works.forEach((work, k) => {
+          const s = startS + (k + 1) * step;
+          placements.push({
+            work,
+            artist,
+            pos: new THREE.Vector3(
+              wm.outX * wallR + wm.rightX * s,
+              2.38,
+              wm.outZ * wallR + wm.rightZ * s
+            ),
+            ry: wm.ry
+          });
+        });
+      });
 
       const frameMat = new THREE.MeshStandardMaterial({ color: 0x2b241f, roughness: 0.38, metalness: 0.12 });
       const trimMat = new THREE.MeshStandardMaterial({ color: 0xb88b4a, roughness: 0.35, metalness: 0.55 });
@@ -2070,15 +2134,9 @@
         scene.add(group);
       });
 
-      // South Wall: 7 Participating Artists (Avatar + Nameplate, click to view artist bio)
-      const artists = state.artists || [];
-      const southSpan = Math.min(ROOM_W - 4.4, Math.max(0, (artists.length - 1) * 2.9));
-      const ry = Math.PI;
-      const normal = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry);
-
-      artists.forEach((artist, idx) => {
-        const x = artists.length === 1 ? 0 : southSpan / 2 - (southSpan / (artists.length - 1)) * idx;
-        const pos = new THREE.Vector3(x, 2.45, ROOM_D / 2 - 0.06);
+      // Framed Artist Portraits placed on the left of each student's dedicated wall
+      avatarPlacements.forEach(({ artist, pos, ry }) => {
+        const normal = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry);
         const group = new THREE.Group();
         group.position.copy(pos);
         group.rotation.y = ry;
@@ -2712,6 +2770,7 @@
       if (id === 'w1-4') return { kind: 'walker', style: 'pearl', color: 0xca8a04 };
       if (id === 'w1-5') return { kind: 'walker', style: 'judith', color: 0xb45309 };
       if (id === 'w2-1') return { kind: 'walker', style: 'purple_girl', color: 0xa855f7 };
+      if (id === 'w7-5') return { kind: 'walker', style: 'purple_girl', color: 0x10b981 };
       return { kind: 'walker', style: 'visitor', color: 0xd4a359 };
     }
 
@@ -3974,8 +4033,7 @@
           else pos.z = ob.cz + (dz >= 0 ? ob.hd : -ob.hd);
         }
       }
-      pos.x = Math.max(-ROOM_W / 2 + 1.4, Math.min(ROOM_W / 2 - 1.4, pos.x));
-      pos.z = Math.max(-ROOM_D / 2 + 1.4, Math.min(ROOM_D / 2 - 1.4, pos.z));
+      clampInsideHeptagon(pos, 1.35);
     }
 
     function getAgentRadius(c) {
@@ -4118,9 +4176,11 @@
     }
 
     function pickSafeFloorPoint() {
-      for (let tries = 0; tries < 12; tries++) {
-        const tx = (Math.random() - 0.5) * (ROOM_W - 5);
-        const tz = (Math.random() - 0.5) * (ROOM_D - 5);
+      for (let tries = 0; tries < 16; tries++) {
+        const ang = Math.random() * Math.PI * 2;
+        const rad = 2.6 + Math.random() * (R_IN - 4.6);
+        const tx = Math.cos(ang) * rad;
+        const tz = Math.sin(ang) * rad;
         const hitPedestal = Math.abs(tx) < 1.8 && Math.abs(tz) < 1.4;
         const hitBench = (Math.abs(tx - 3.8) < 1.0 || Math.abs(tx + 3.8) < 1.0) && Math.abs(tz) < 2.0;
         if (!hitPedestal && !hitBench) return new THREE.Vector3(tx, 0, tz);
@@ -4478,13 +4538,17 @@
       if (currentPlacardWorkId) openArtworkModal(currentPlacardWorkId);
     });
 
-    // Zone buttons
+    // Zone buttons (Overview + 7 dedicated artist walls around the heptagonal rotunda)
     const ZONES = {
-      overview: { pos: new THREE.Vector3(0, 1.72, 7.5), yaw: 0, pitch: -0.02 },
-      pen: { pos: new THREE.Vector3(0, 1.72, -ROOM_D / 2 + 7.5), yaw: 0, pitch: 0.02 },
-      marker: { pos: new THREE.Vector3(ROOM_W / 2 - 7.5, 1.72, 0), yaw: -Math.PI / 2, pitch: 0.02 },
-      watercolor: { pos: new THREE.Vector3(-ROOM_W / 2 + 7.5, 1.72, 0), yaw: Math.PI / 2, pitch: 0.02 }
+      overview: { pos: new THREE.Vector3(0, 1.72, 8.2), yaw: 0, pitch: -0.02 }
     };
+    WALL_META.forEach((wm, idx) => {
+      ZONES[`artist-${idx + 1}`] = {
+        pos: new THREE.Vector3(wm.outX * (R_IN - 8.4), 1.74, wm.outZ * (R_IN - 8.4)),
+        yaw: wm.ry,
+        pitch: 0.02
+      };
+    });
 
     document.querySelectorAll('.zone-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -4513,6 +4577,24 @@
       drawer.classList.remove('is-open');
       drawer.classList.add('hidden');
     });
+
+    const rulesOverlay = document.getElementById('gallery-rules-overlay');
+    const rules3dBtn = document.getElementById('rules-3d-btn');
+    const closeRulesBtn = document.getElementById('close-rules-btn');
+    if (rules3dBtn && rulesOverlay) {
+      rules3dBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        rulesOverlay.classList.toggle('hidden');
+      });
+    }
+    if (closeRulesBtn && rulesOverlay) {
+      closeRulesBtn.addEventListener('click', () => rulesOverlay.classList.add('hidden'));
+    }
+    if (rulesOverlay) {
+      rulesOverlay.addEventListener('click', (e) => {
+        if (e.target === rulesOverlay) rulesOverlay.classList.add('hidden');
+      });
+    }
 
     const mute3dBtn = document.getElementById('mute-3d-btn');
     if (mute3dBtn) {
@@ -4604,9 +4686,8 @@
         }
       }
 
-      // Clamp inside room walls & avoid central pedestal collision
-      player.pos.x = Math.max(-ROOM_W / 2 + 1.1, Math.min(ROOM_W / 2 - 1.1, player.pos.x));
-      player.pos.z = Math.max(-ROOM_D / 2 + 1.1, Math.min(ROOM_D / 2 - 1.1, player.pos.z));
+      // Clamp inside 7-sided heptagon walls & avoid central pedestal collision
+      clampInsideHeptagon(player.pos, 1.1);
       if (Math.abs(player.pos.x) < 1.35 && Math.abs(player.pos.z) < 1.35) {
         if (Math.abs(player.pos.x) > Math.abs(player.pos.z)) {
           player.pos.x = Math.sign(player.pos.x || 1) * 1.35;
@@ -4954,9 +5035,8 @@
             moveSpeed = 2.3;
           }
 
-          // Keep fish/mermaid safely inside gallery air bounds
-          targetPos.x = THREE.MathUtils.clamp(targetPos.x, -ROOM_W / 2 + 1.6, ROOM_W / 2 - 1.6);
-          targetPos.z = THREE.MathUtils.clamp(targetPos.z, -ROOM_D / 2 + 1.6, ROOM_D / 2 - 1.6);
+          // Keep fish/mermaid safely inside heptagonal gallery air bounds
+          clampInsideHeptagon(targetPos, 1.6);
           targetPos.y = THREE.MathUtils.clamp(targetPos.y, 1.4, 3.9);
 
           const toTarget = targetPos.clone().sub(c.group.position);
@@ -5038,7 +5118,7 @@
               else {
                 c.benchSide *= -1;
                 c.roamLeft = 2 + Math.floor(Math.random() * 2);
-                c.roamTarget.set((Math.random() - 0.5) * (ROOM_W - 6), 0, (Math.random() - 0.5) * (ROOM_D - 6));
+                c.roamTarget.copy(pickSafeFloorPoint());
                 c.mode = 'roam';
               }
             }
@@ -5235,7 +5315,7 @@
               ud.legR.rotation.x = 0;
               if (ud.head) ud.head.rotation.set(0, 0, 0);
               c.walkLeft = 2 + Math.floor(Math.random() * 2);
-              c.target.set((Math.random() - 0.5) * (ROOM_W - 6), 0, (Math.random() - 0.5) * (ROOM_D - 6));
+              c.target.copy(pickSafeFloorPoint());
               c.mode = 'walk';
               c.timer = 0;
             }

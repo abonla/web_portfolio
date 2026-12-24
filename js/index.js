@@ -264,6 +264,112 @@ $(document).ready(function () {
 	$(document).on('click', '.three-scroll-down', function () {
 		$('html, body').animate({ scrollTop: $(window).scrollTop() + 520 }, 300);
 	});
+	// Featured Works Carousel (auto-play, arrows, dots, touch swipe)
+	(function initFeaturedCarousel() {
+		var wrap = document.getElementById('featured-carousel');
+		if (!wrap) return;
+		var track = wrap.querySelector('.featured-track');
+		var cards = wrap.querySelectorAll('.featured-card');
+		var prevBtn = wrap.querySelector('.featured-prev');
+		var nextBtn = wrap.querySelector('.featured-next');
+		var dotsWrap = wrap.querySelector('.featured-dots');
+		if (!track || !cards.length) return;
+
+		var index = 0;
+		var timer = null;
+
+		function getMaxIndex() {
+			return Math.max(0, cards.length - 1);
+		}
+
+		function renderDots() {
+			if (!dotsWrap) return;
+			var maxIdx = getMaxIndex();
+			dotsWrap.innerHTML = '';
+			for (var i = 0; i <= maxIdx; i++) {
+				var dot = document.createElement('button');
+				dot.type = 'button';
+				dot.className = 'featured-dot' + (i === index ? ' is-active' : '');
+				dot.setAttribute('aria-label', '第 ' + (i + 1) + ' 頁');
+				(function (targetIdx) {
+					dot.addEventListener('click', function () {
+						goTo(targetIdx);
+						restartTimer();
+					});
+				})(i);
+				dotsWrap.appendChild(dot);
+			}
+		}
+
+		function updatePosition() {
+			var maxIdx = getMaxIndex();
+			if (index > maxIdx) index = maxIdx;
+			if (index < 0) index = 0;
+			track.style.transform = 'translate3d(' + (-index * 100) + '%, 0, 0)';
+			if (dotsWrap) {
+				var dots = dotsWrap.querySelectorAll('.featured-dot');
+				dots.forEach(function (d, i) {
+					d.classList.toggle('is-active', i === index);
+				});
+			}
+		}
+
+		function goTo(target) {
+			var maxIdx = getMaxIndex();
+			if (target > maxIdx) index = 0;
+			else if (target < 0) index = maxIdx;
+			else index = target;
+			updatePosition();
+		}
+
+		function restartTimer() {
+			if (timer) clearInterval(timer);
+			timer = setInterval(function () {
+				goTo(index + 1);
+			}, 4500);
+		}
+
+		if (prevBtn) {
+			prevBtn.addEventListener('click', function () {
+				goTo(index - 1);
+				restartTimer();
+			});
+		}
+		if (nextBtn) {
+			nextBtn.addEventListener('click', function () {
+				goTo(index + 1);
+				restartTimer();
+			});
+		}
+
+		wrap.addEventListener('mouseenter', function () {
+			if (timer) clearInterval(timer);
+		});
+		wrap.addEventListener('mouseleave', restartTimer);
+
+		var touchStartX = 0;
+		wrap.addEventListener('touchstart', function (e) {
+			touchStartX = e.touches[0].clientX;
+			if (timer) clearInterval(timer);
+		}, { passive: true });
+		wrap.addEventListener('touchend', function (e) {
+			var dx = e.changedTouches[0].clientX - touchStartX;
+			if (Math.abs(dx) > 40) {
+				goTo(dx < 0 ? index + 1 : index - 1);
+			}
+			restartTimer();
+		}, { passive: true });
+
+		window.addEventListener('resize', function () {
+			renderDots();
+			updatePosition();
+		});
+
+		renderDots();
+		updatePosition();
+		restartTimer();
+	})();
+
 	// iOS Safari :active 不可靠，用 touchstart/touchend 模擬按壓變色
 	$(document).on('touchstart', '.three-scroll-btns button', function () {
 		$(this).addClass('is-active');
@@ -272,9 +378,11 @@ $(document).ready(function () {
 	});
 });
 
-// Fancybox 雙語 caption：每次開啟時依當前語言讀取，不用快取值
-$.fancybox.defaults.caption = function (instance, item) {
-	var el = item.opts.$orig && item.opts.$orig[0];
+// Fancybox 雙語 caption：每次開啟時依當前語言讀取，不用快取值，且不自動隱藏說明欄
+$.fancybox.defaults.idleTime = false;
+$.fancybox.defaults.buttons = ['zoom', 'slideShow', 'fullScreen', 'thumbs', 'close'];
+
+function buildFancyboxBilingualCaption(el) {
 	if (!el) return '';
 	var isEn = document.documentElement.classList.contains('lang-en');
 	var desc = isEn
@@ -300,5 +408,18 @@ $.fancybox.defaults.caption = function (instance, item) {
 		body = desc;
 	}
 	return body + (linkBtn ? '<br>' + linkBtn : '');
+}
+
+$.fancybox.defaults.caption = function (instance, item) {
+	var el = item.opts.$orig && item.opts.$orig[0];
+	return buildFancyboxBilingualCaption(el);
 };
+
+// 確保即使 <a data-caption="..."> 存在，Fancybox 仍一律顯示雙語「標題 + 說明」
+$(document).on('beforeLoad.fb', function (e, instance, slide) {
+	var el = slide && slide.opts && slide.opts.$orig && slide.opts.$orig[0];
+	if (el) {
+		slide.opts.caption = buildFancyboxBilingualCaption(el);
+	}
+});
 
