@@ -37,8 +37,13 @@ function buildVideoItem(w) {
 }
 
 function buildThreeItem(w) {
-  return `<div class="grid-item three grid-item--width4">
-        <iframe src="${w.src}" frameborder="0"></iframe>
+  const titleZh = esc(w.title || w.label || '3D 互動作品');
+  const titleEn = esc(w.titleEn || w.title || w.label || '3D Interactive Work');
+  const tech = esc(w.tech || 'WebGL / 3D');
+  const thumbAttr = w.thumb ? ` data-three-thumb="${esc(w.thumb)}"` : '';
+  const extraClasses = (w.categories || ['three']).join(' ');
+  const filterClass = esc(w.filter || '.three');
+  return `<div class="grid-item ${esc(extraClasses)} grid-item--width4" data-three-filter="${filterClass}" data-three-src="${esc(w.src)}"${thumbAttr} data-three-title="${titleZh}" data-three-title-en="${titleEn}" data-three-tech="${tech}">
       </div>`;
 }
 

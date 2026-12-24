@@ -1,134 +1,141 @@
-# 網頁設計專案成果與儲存架構說明文件
+# 輔大應美網頁設計專案成果與技術架構說明書
 
 > **學號**：`414440642`  
-> **姓名**：`程正邦`（`414440642_程正邦`）  
+> **姓名**：`程正邦`（Tony Cheng）  
 > **系所**：輔仁大學 應用美術學系  
-> **課程**：網頁設計  
-> **作品集線上站點**：[abonla.github.io](https://abonla.github.io)
+> **公開展示站點（Live Demo）**：
+> - 🏠 **作品集主站**：[https://abonla.github.io/web_portfolio/](https://abonla.github.io/web_portfolio/)
+> - 🏛️ **《閉館之後…》3D 線上聯展**：[https://abonla.github.io/web_portfolio/exhibition/](https://abonla.github.io/web_portfolio/exhibition/)
+> - 🐻 **《熊出沒：果園驚魂》3D 遊戲**：[https://abonla.github.io/web_portfolio/bear-game/](https://abonla.github.io/web_portfolio/bear-game/)
+> - 🌀 **颱風動態 3D 工作台**：[https://abonla.github.io/web_portfolio/typhoon-workbench/](https://abonla.github.io/web_portfolio/typhoon-workbench/)
 
 ---
 
-## 📌 一、專案總覽
+## 一、專案總覽（三大核心開發模組）
 
-本專案為輔仁大學應用美術學系網頁設計課程之綜合成果，包含三大核心單元：
-1. **個人作品集網站與本地端動態管理系統**：整合靜態發佈（GitHub Pages）與本地 Express 後台系統，具備作品資料庫編輯、圖片壓縮處理與一鍵生成發佈機制。
-2. **【期末專題】颱風對台灣影響：原理 3D / 向量互動視覺化工作台**（[線上體驗入口](https://abonla.github.io/web_portfolio/typhoon-workbench/)）：
-   - 包含真實 3D 台灣立體地形沙盤（多層高程真實 translateZ 空間分層與玉山主峰 3952m 精準定位）、SVG 氣旋動態模擬、純原生 Web Audio 音訊合成、多媒體次世代格式自動協商與 $1600 \times 1050$ 高解析 3D 截圖下載引擎。
-   - 隨附完整四階段規準量化審查儀表板（`review.html`）、原始碼透視鏡（`pointout.html`）、工程決策報告（`response.md`）與量化評分表（`check.md`）。
-3. **【作業單元】幸運物 3D 動態互動網頁作業（蘋果與小熊）**（[線上體驗入口](https://abonla.github.io/web_portfolio/lucky-charm/)）：以 Three.js 低面數打造之 3D 互動單元。
-4. **【作業單元】3D 全息 TCG 卡牌展示系統**（[線上體驗入口](https://abonla.github.io/web_portfolio/tcg-card/)）：具備全息雷射箔面光影與陀螺儀傾斜感知。
+本倉庫整合個人設計作品集、3D 互動網頁遊戲與多人聯展虛擬美術館，全面採用 **純靜態前端託管（GitHub Pages）** 結合 **原生 WebGL（Three.js）/ Web Audio API / 響應式 CSS**，確保在無伺服器後端依賴下仍具備流暢的跨裝置互動體驗：
+
+1. **個人作品集主站與雙語優化（`index.html`、`css/index.css`、`js/index.js`、`js/lang.js`）**
+   - **頁首單一專案焦點輪播**：支援桌機雙欄圖文展示、手機單欄滑動、左右切換箭頭與自動輪播，首張整合《閉館之後…》3D 虛擬展廳實景入口。
+   - **384 件作品完整中英雙語化**：逐件核對影像內容補齊 `data-title-zh`、`data-title-en`、`data-caption` 與 `data-caption-en`；修正 Fancybox 3.5.7 預設覆寫與自動隱藏行為，確保點開作品常駐顯示雙語標題與說明。
+   - **效能與載入優化**：結合 Isotope + Masonry 響應式瀑布流、圖片延遲載入（`loading="lazy"`）、YouTube Facade 延遲嵌入與原生回頁首按鈕。
+   - **後台 3D 模型展台擴充（`admin/`）**：支援 **Blender 匯出 `.glb` / `.gltf` 單檔直傳**（自動產生支援 PBR 材質、Draco 壓縮與動畫播放的 Three.js 展台）、`.obj/.mtl` ZIP 上傳，以及 **Sketchfab 網址一鍵解析嵌入**。
+2. **《熊出沒：果園驚魂》3D 遊戲優化（`bear-game-src/` → `bear-game/`）**
+   - 以 **React 19 + TypeScript + Three.js + Vite 6** 開發 3D 浮空島生存桌遊，支援 12 回合日夜交替、撲克抽牌機制與響應式全螢幕嵌入。
+   - 透過 `vite.config.ts` 設定 `base: './'` 與 `outDir: '../bear-game'`，打包為完全獨立的靜態資源，無需 Node 伺服器即可於 GitHub Pages 與作品集 `<iframe>` 內無縫運作。
+3. **《閉館之後…》七人線上聯展 3D 虛擬展廳（`exhibition/`）**
+   - **正七邊形美術館空間（Heptagonal Rotunda）**：依 7 位創作者規劃 7 面等寬展牆（內切圓半徑 `17.5m`），每面牆以主視覺放大置中搭配高低錯落沙龍排版，並以純中文投影字呈現各牆「閉館之後…」主題句。
+   - **建築光影與動態天窗**：中空立體凹陷畫框（`ExtrudeGeometry`）、天花板軌道投影燈、5 分鐘日夜循環與隨機天氣（雨／雪／日間彩虹）天窗系統，投射聚光燈陰影、地面光斑與進入光區物件染色，並於白天加入屋頂剪影行人（下雨撐傘、蹲下窺看）。
+   - **博物館驚魂夜角色與音效**：點擊畫作喚醒對應 3D 角色／動物（如魚群結隊與人魚領游、深海巨獸觀察與追捕、花神藤蔓繞身與落花瓣、第一人稱手部進食／滅火器噴霧），搭配 Web Audio 合成與 `.wav` 音效及靜音切換按鈕。
+   - **手機版專屬手勢與介面**：長按 `260ms` 啟動鏡頭控制（視窗金框提示＋震動回饋）、一般滑動順暢捲頁、觸控指尖上方閃避式放大鏡、彈窗內文捲動鎖定、上滑自動彈出導覽列與右下角回頁首按鈕。
 
 ---
 
-## 🗄️ 二、專案儲存架構詳解（專案是怎麼被儲存的）
+## 二、系統拓撲圖（System Topology）
 
-本專案考量靜態伺服器（GitHub Pages）無資料庫之特性，採用**「檔案型資料來源（Flat-file Data Store）＋靜態生成（Static Site Generation, SSG）＋本地動態管理後台」**之混合架構儲存與運作。
+```mermaid
+flowchart TB
+  subgraph Client["使用者端瀏覽器 (Desktop / Mobile)"]
+    UI["響應式 DOM / CSS3 / 手勢偵測<br/>(長按控鏡・觸控放大鏡・輪播)"]
+    GL["Three.js WebGL 引擎<br/>(七邊形展廳・3D 角色・遊戲)"]
+    Audio["Web Audio API<br/>(程式合成音效 + WAV 解碼)"]
+    UI --> GL
+    UI --> Audio
+  end
 
-### 1. 儲存目錄結構圖
+  subgraph Hosting["GitHub Pages 靜態 CDN (abonla.github.io/web_portfolio)"]
+    Root["/index.html<br/>作品集主站 (384 件雙語作品)"]
+    Exh["/exhibition/index.html<br/>《閉館之後…》3D 線上聯展"]
+    Bear["/bear-game/index.html<br/>《熊出沒》Vite 編譯靜態產物"]
+    Other["/typhoon-workbench/・/lucky-charm/・/tcg-card/"]
+  end
+
+  subgraph Dev["本地開發與建置環境 (Node.js)"]
+    BearSrc["bear-game-src/<br/>(React 19 + TS + Vite 6)"] -->|"npm run build:bear-game"| Bear
+    Admin["admin/ (Express + Sharp)<br/>資料管理與縮圖壓縮"] -->|"靜態輸出"| Root
+    ExhDev["exhibition/app.js + data.js<br/>原生 JS 模組"] -->|"git push"| Exh
+  end
+
+  Hosting -->|"HTTPS 靜態資源派送"| Client
+```
+
+---
+
+## 三、儲存目錄結構
 
 ```text
 web_portfolio/
-├── README.md                      ← 本說明文件（414440642_程正邦）
-├── index.html                     ← 作品集前端展示頁（由 generator.js 根據 data.json 自動產生）
-├── data.json                      ← 核心資料來源（所有作品、簡介、經歷之 JSON 儲存庫）
-├── images/                        ← 高解析度作品原圖儲存目錄
-│   └── thumbs/                    ← 由 Sharp 自動縮放壓縮之縮圖快取
-├── model/                         ← 既有 3D 展示物件與 HTML 容器
-├── js/ & css/                     ← 作品集靜態展示所需之腳本與樣式庫
+├── README.md                      ← 本專案架構與部署說明文件
+├── index.html                     ← 作品集主站頁面（含 384 件雙語作品與單一專案輪播）
+├── css/index.css                  ← 主站響應式樣式、輪播與 Fancybox 說明樣式
+├── js/
+│   ├── index.js                   ← 輪播控制、Isotope 篩選、Fancybox 雙語標題說明引擎
+│   └── lang.js                    ← 全站繁中 / 英文即時切換控制
+├── images/3d-thumbs/              ← 精選 3D 專案與聯展實景縮圖
 │
-├── typhoon-workbench/             ← 【期末專題】颱風對台灣影響：原理 3D/向量視覺化工作台
-│   ├── index.html                 ← 工作台主程式 (包含 3D 地貌、氣旋力學、Web Audio 與截圖引擎)
-│   ├── review.html                ← 四階段規準量化評分與視覺化審查儀表板
-│   ├── pointout.html              ← 原始碼精確落證透視鏡 (模組程式碼高亮比對)
-│   ├── response.md                ← 工程決策與物理底層機制深度剖析報告
-│   ├── check.md                   ← 規準量化評分檢核自評表
-│   ├── README.md                  ← 專題專屬說明文件與線上展示指引
-│   └── server.js                  ← 本地預覽專用 Node.js 伺服器
+├── bear-game-src/                 ← 《熊出沒：果園驚魂》React + TS + Three.js 原始碼
+│   ├── vite.config.ts             ← 相對路徑 base:'./' 與輸出至 ../bear-game/ 設定
+│   └── package.json
+├── bear-game/                     ← 《熊出沒》Vite 建置後之靜態部署目錄
 │
-├── lucky-charm/                   ← 【作業單元】幸運物 3D 動態互動網頁
-│   ├── index.html                 ← 幸運物互動頁面骨架與 HUD 介面
-│   ├── style.css                  ← 森林暖調視覺系統、毛玻璃設計與動畫樣式
-│   ├── main.js                    ← Three.js 程序化低面數建模、音效合成與動畫時序
-│   └── README.md                  ← 幸運物作業設計理念與互動機制報告
+├── exhibition/                    ← 《閉館之後…》七人設計繪畫線上聯展
+│   ├── index.html                 ← 聯展主頁、觀展守則與 3D HUD 介面
+│   ├── style.css                  ← 夜博館視覺、金邊鏡頭提示、放大鏡與行動端樣式
+│   ├── exhibition-data.js         ← 七位創作者簡介、35 件作品資料與色票
+│   ├── app.js                     ← Three.js 七邊形展廳、天窗氣候、角色 AI 與 Web Audio
+│   └── assets/                    ← 作品高畫質圖檔、音效檔 (.wav) 與 A3 宣傳海報
 │
-├── tcg-card/                      ← 【作業單元】3D 全息 TCG 卡牌展示系統
-│   ├── index.html                 ← 全息卡牌展示頁與裁切器
-│   ├── art.jpg & back.jpg         ← 卡牌正反面圖檔
-│   └── README.md                  ← 卡牌互動說明
-│
-├── admin/                         ← 【後台系統】本地 Node.js + Express 管理後端
-│   ├── server.js                  ← 後台伺服器核心（監聽 port 3001）
-│   ├── template.html              ← 作品集頁面之 HTML 模板（具備佔位符）
-│   ├── generate.js                ← 手動觸發 index.html 重新生成腳本
-│   ├── lib/                       ← 核心功能模組庫
-│   └── routes/                    ← RESTful API 路由（作品 CRUD、上傳、發佈）
-│
-├── docs/                          ← 專案開發報告與系統分析說明
-├── package.json                   ← 專案套件依賴設定
-└── node_modules/                  ← 相依套件庫
+├── typhoon-workbench/             ← 颱風動態 3D 工作台
+├── lucky-charm/                   ← 幸運物 3D 互動網頁
+├── tcg-card/                      ← 3D 全息雷射閃卡
+├── admin/                         ← 本地端 Node.js + Express 管理與圖檔壓縮工具
+├── docs/                          ← 專案說明書與開發文件
+└── package.json                   ← 專案腳本與相依套件定義
 ```
 
 ---
 
-## ⚙️ 三、各模組資料儲存與流轉機制
+## 四、部署流程與常用指令
 
-### 1. 作品集資料持久化儲存 (`data.json`)
-- **單一信任來源（Single Source of Truth）**：
-  網站所有作品（圖文、影音、3D 模型）、作者自傳、經歷時程、技能項目等均不直接寫死在 HTML 原始碼中，而是統一儲存在 [`data.json`](data.json) 內。
-- **儲存格式**：
-  採用標準 JSON 陣列與物件格式，便於結構化擴充與跨平台讀取。
+### 1. 本機開發與預覽指令
 
-```text
-瀏覽器後台操作 ➔ /api/works API ➔ 寫入 data.json ➔ generator.js 自動編譯 ➔ 覆寫 index.html
-```
-
-### 2. 靜態檔案編譯與儲存 (`generator.js`)
-- 當透過後台修改或新增作品時，後端會讀取 [`admin/template.html`](admin/template.html)。
-- 將 `data.json` 的資料逐一轉譯為標準 HTML DOM 節點，替換模板中的 `{{GRID_CONTENT}}` 與 `{{ABOUT_CONTENT}}` 佔位符。
-- 最終將結果覆寫回根目錄的 [`index.html`](index.html)，確保上傳至 GitHub Pages 時無須後端資料庫即可直接呈現。
-
-### 3. 多媒體與圖片快取儲存 (`images/`)
-- **雙層儲存策略**：
-  - 原始圖檔：保存在 `images/`，保留最佳品質。
-  - Web 最佳化縮圖：上傳時由後端呼叫 **Sharp** 圖片引擎，自動壓縮為高效率 WebP / JPEG 格式並存至 `images/thumbs/`，大幅提升前端載入效能。
-
-### 4. 幸運物 3D 網頁的儲存機制 (`lucky-charm/`)
-- **程序化幾何儲存（Procedural Geometry）**：
-  為避免外部 3D 模型檔案（.obj / .gltf / .fbx）因路徑異動或貼圖遺失產生破圖，**低面數小熊與蘋果皆以 Three.js 幾何原形在程式碼中程序化建構**。
-- **Web Audio 記憶體音效儲存**：
-  互動過程中的咀嚼脆響、歡呼和弦、彈跳音等，皆以瀏覽器原生 `AudioContext` 透過演算法在記憶體中即時合成震盪頻率，不需儲存或載入任何外部 `.mp3` 檔案。
-
-### 5. 版本控制與遠端儲存 (`Git & GitHub Pages`)
-- 專案由本地 Git 進行版本歷程控管。
-- 後台內建 `simple-git` 模組，可透過後台介面的「一鍵發佈」將更新後的 `data.json`、`index.html` 及媒體資產自動 commit 並 push 至 GitHub 遠端倉庫，同步部署於 GitHub Pages。
-
----
-
-## 🚀 四、如何啟動與檢視
-
-### 1. 安裝環境與相依套件
-在專案根目錄下開啟終端機（PowerShell / Command Prompt）：
-```bash
-# 安裝所有必要模組（Express、Sharp 等）
+```powershell
+# 1. 安裝根目錄與遊戲子專案相依套件
 npm install
+npm --prefix bear-game-src install
+
+# 2. 啟動《熊出沒》Vite 開發伺服器（即時熱重載）
+npm run dev:bear-game
+
+# 3. 建置《熊出沒》靜態檔案至 bear-game/
+npm run build:bear-game
+
+# 4. 啟動無快取本地靜態預覽伺服器（測試作品集與 3D 展廳）
+node -e "const http=require('http'),fs=require('fs'),path=require('path');const mime={'.html':'text/html;charset=utf-8','.css':'text/css','.js':'application/javascript','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.wav':'audio/wav'};http.createServer((req,res)=>{let p=decodeURIComponent(req.url.split('?')[0]);if(p.endsWith('/'))p+='index.html';let fp=path.join(process.cwd(),p);fs.readFile(fp,(err,data)=>{if(err){res.writeHead(404);res.end('Not found');return;}res.writeHead(200,{'Content-Type':mime[path.extname(fp).toLowerCase()]||'application/octet-stream','Cache-Control':'no-store'});res.end(data);});}).listen(8080,()=>console.log('http://localhost:8080'));"
 ```
 
-### 2. 啟動本機後台與靜態託管
-```bash
-# 啟動本地端伺服器（預設 Port 3001）
-npm start
-```
+### 2. 語法驗證與 GitHub Pages 部署流程
 
-### 3. 瀏覽網址
-- **本地後台管理介面**：[http://localhost:3001](http://localhost:3001)
-- **幸運物 3D 互動作業頁面**：[http://localhost:3001/portfolio/lucky-charm/index.html](http://localhost:3001/portfolio/lucky-charm/index.html)
-- **作品集首頁（本地版）**：[http://localhost:3001/portfolio/index.html](http://localhost:3001/portfolio/index.html)
+1. **語法檢查**：於推送前執行 `node --check js/index.js`、`node --check exhibition/app.js` 與 `node --check exhibition/exhibition-data.js`，確保無語法錯誤。
+2. **建置靜態產物**：若有修改 `bear-game-src/`，先執行 `npm run build:bear-game` 更新 `bear-game/`。
+3. **推送部署**：
+   ```powershell
+   git status -s
+   git add .
+   git commit -m "Update portfolio, bear-game build, and exhibition"
+   git push origin main
+   ```
+4. **線上查驗**：GitHub Pages 自動從 `main` 分支根目錄發布，約 1～2 分鐘後可於公開網址查驗最新畫面。
 
 ---
 
-## 👨‍🎓 五、作者資訊
+## 五、常見排錯 FAQ
 
-- **作者**：程正邦（Tony Cheng）
-- **學號標記**：`414440642_程正邦`
-- **系所學校**：天主教輔仁大學 應用美術學系
-- **文件建置時間**：2026 年
+| 問題現象 | 可能原因 | 排除與解決方式 |
+| :--- | :--- | :--- |
+| **推送後線上網頁仍顯示舊版畫面** | GitHub Pages CDN 快取或瀏覽器強快取 | 稍候 1～2 分鐘，於瀏覽器按 `Ctrl + Shift + R`（手機開無痕視窗）重新載入；本地測試請使用無快取伺服器（`Cache-Control: no-store`）。 |
+| **`bear-game/` 在子路徑開啟出現白畫面或資源 404** | Vite 預設 `base: '/'` 會指向網域根目錄 | 確認 `bear-game-src/vite.config.ts` 已設定 `base: './'` 並重新執行 `npm run build:bear-game`。 |
+| **本地直接雙擊 `index.html` 開啟時 3D 展廳材質或 `.wav` 音效載入失敗** | `file://` 協定受瀏覽器 CORS 安全策略限制，`fetch()` 無法讀取本地資源 | 請透過本地 HTTP 伺服器（如 `http://localhost:8080/exhibition/`）或 GitHub Pages `https://` 網址開啟。 |
+| **點擊展廳作品沒有聲音** | 瀏覽器阻擋未經互動的自動音訊，或上方 HUD 處於靜音狀態 | 先點擊頁面任意處解鎖 `AudioContext`，並確認右上角音效按鈕顯示為 `🔊`（非 `🔇`）。 |
+| **手機版在 3D 展廳區域滑不動網頁，或不知如何轉動視角** | 畫布觸控衝突 | 設計為**直接滑動可上下捲動網頁**；**長按畫布約 0.26 秒**出現金色外框與震動提醒後，即可自由拖曳環視 360° 鏡頭。 |
+| **作品集點開燈箱看不到雙語說明** | Fancybox 3 原生 `data-caption` 覆寫自訂函式或閒置自動隱藏 | 已於 `js/index.js` 透過 `beforeLoad.fb` 強制組裝雙語標題與說明，並設定 `idleTime: false` 常駐顯示。 |
