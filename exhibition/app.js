@@ -1700,37 +1700,37 @@
       signGroup.rotation.y = ry;
 
       const c = document.createElement('canvas');
-      c.width = 2048;
-      c.height = 320;
+      c.width = 1200;
+      c.height = 200;
       const ctx = c.getContext('2d');
       ctx.clearRect(0, 0, c.width, c.height);
 
-      // Large crisp Chinese projected typography (no backing glow/box, no English subtitle)
+      // Clean Chinese projected typography at original sign scale (no backing glow/box, no English subtitle)
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = '700 92px "Noto Serif TC", serif';
-      ctx.shadowColor = 'rgba(255, 224, 160, 0.92)';
-      ctx.shadowBlur = 30;
+      ctx.font = '700 54px "Noto Serif TC", serif';
+      ctx.shadowColor = 'rgba(255, 224, 160, 0.9)';
+      ctx.shadowBlur = 20;
       ctx.fillStyle = 'rgba(255, 248, 228, 0.95)';
-      ctx.fillText(text, 1024, 152);
-      ctx.shadowBlur = 10;
+      ctx.fillText(text, 600, 92);
+      ctx.shadowBlur = 8;
       ctx.fillStyle = '#fff9eb';
-      ctx.fillText(text, 1024, 152);
+      ctx.fillText(text, 600, 92);
 
       // Subtle projected light underline
       ctx.shadowColor = 'rgba(226, 184, 116, 0.75)';
-      ctx.shadowBlur = 14;
-      const lineGrad = ctx.createLinearGradient(524, 0, 1524, 0);
+      ctx.shadowBlur = 12;
+      const lineGrad = ctx.createLinearGradient(300, 0, 900, 0);
       lineGrad.addColorStop(0, 'rgba(226, 184, 116, 0)');
       lineGrad.addColorStop(0.5, 'rgba(226, 184, 116, 0.68)');
       lineGrad.addColorStop(1, 'rgba(226, 184, 116, 0)');
       ctx.fillStyle = lineGrad;
-      ctx.fillRect(524, 232, 1000, 3);
+      ctx.fillRect(300, 146, 600, 2.5);
 
       const tex = new THREE.CanvasTexture(c);
       tex.encoding = THREE.sRGBEncoding;
       const projPlane = new THREE.Mesh(
-        new THREE.PlaneGeometry(11.8, 1.85),
+        new THREE.PlaneGeometry(5.6, 0.94),
         new THREE.MeshBasicMaterial({
           map: tex,
           transparent: true,
